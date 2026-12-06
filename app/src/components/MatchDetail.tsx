@@ -21,6 +21,7 @@ import {
   IconX,
 } from "./Icons";
 import { Player } from "./Player";
+import { ShareButton } from "./ShareButton";
 import { Timeline } from "./Timeline";
 
 const LEAD_IN = 3;
@@ -192,6 +193,7 @@ export function MatchDetail({
           >
             <IconKeep size={16} filled={match.info.keep} /> {match.info.keep ? "已保留" : "保留"}
           </button>
+          <ShareButton path={match.video} disabled={match.recording} notify={notify} />
           {match.info.game === "valorant" && (
             <button
               className="btn"

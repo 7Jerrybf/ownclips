@@ -563,6 +563,88 @@ fn open_path(path: String) -> CmdResult<()> {
     Command::new("explorer").arg(path.replace('/', "\\")).spawn().map(|_| ()).map_err(err)
 }
 
+// ---------- sharing (see share.rs) ----------
+
+#[derive(Serialize)]
+struct AccountStatus {
+    /// The app has OAuth credentials for this service.
+    configured: bool,
+    connected: bool,
+}
+
+#[derive(Serialize)]
+struct ShareStatus {
+    google: AccountStatus,
+    onedrive: AccountStatus,
+}
+
+#[tauri::command]
+fn share_status() -> CmdResult<ShareStatus> {
+    use ownclips::share::{configured, is_connected, Provider};
+    let cfg = config::load().map_err(err)?;
+    let st = |p| AccountStatus { configured: configured(p, &cfg), connected: is_connected(p) };
+    Ok(ShareStatus { google: st(Provider::Google), onedrive: st(Provider::Onedrive) })
+}
+
+/// Opens the browser to sign in; resolves once the account is linked.
+#[tauri::command]
+async fn connect_account(provider: ownclips::share::Provider) -> CmdResult<()> {
+    let cfg = config::load().map_err(err)?;
+    tauri::async_runtime::spawn_blocking(move || ownclips::share::connect(provider, &cfg).map_err(|e| format!("{e:#}")))
+        .await
+        .map_err(err)?
+}
+
+#[tauri::command]
+fn disconnect_account(provider: ownclips::share::Provider) -> CmdResult<()> {
+    ownclips::share::disconnect(provider).map_err(err)
+}
+
+#[derive(Serialize, Clone)]
+struct ShareProgress {
+    path: String,
+    sent: u64,
+    total: u64,
+}
+
+/// Uploads a recording or clip and returns its link, reporting progress as
+/// "share-progress" events. Only files inside the recordings folder.
+#[tauri::command]
+async fn share_file(app: AppHandle, path: String, provider: ownclips::share::Provider) -> CmdResult<ownclips::share::ShareRecord> {
+    let cfg = config::load().map_err(err)?;
+    let root = cfg.recordings_dir().map_err(err)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = PathBuf::from(&path);
+        let inside = file.canonicalize().ok().zip(root.canonicalize().ok()).is_some_and(|(f, r)| f.starts_with(r));
+        if !inside || !file.is_file() || !clip::is_video(&file) {
+            return Err("只能分享錄影資料夾內的影片".to_string());
+        }
+        let mut last = 0u64;
+        let mut report = |sent: u64, total: u64| {
+            // Throttle to ~1% steps so the event channel isn't flooded.
+            if sent == total || sent.saturating_sub(last) >= total / 100 {
+                last = sent;
+                let _ = app.emit("share-progress", ShareProgress { path: path.clone(), sent, total });
+            }
+        };
+        let url = ownclips::share::upload(provider, &file, &cfg, &mut report).map_err(|e| format!("{e:#}"))?;
+        ownclips::share::record(&file, provider, &url).map_err(err)?;
+        ownclips::share::shared(&file).ok_or_else(|| "儲存分享紀錄失敗".to_string())
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
+fn get_share(path: String) -> Option<ownclips::share::ShareRecord> {
+    ownclips::share::shared(Path::new(&path))
+}
+
+#[tauri::command]
+fn open_url(url: String) -> CmdResult<()> {
+    ownclips::share::open_url(&url).map_err(err)
+}
+
 #[tauri::command]
 async fn cut_range(app: AppHandle, video: String, start: f64, end: f64) -> CmdResult<String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -876,6 +958,12 @@ fn main() {
             reveal,
             open_path,
             cut_range,
+            share_status,
+            connect_account,
+            disconnect_account,
+            share_file,
+            get_share,
+            open_url,
             list_clips,
             delete_clips,
             reanalyze_match,

@@ -53,6 +53,11 @@ pub struct Config {
     pub auto_detect_games: bool,
     /// Programs that are (or aren't) games whatever the detection says.
     pub game_rules: Vec<GameRule>,
+    /// OAuth app credentials for sharing to Google Drive / OneDrive (see
+    /// share.rs); empty uses the ones built into the release.
+    pub google_client_id: String,
+    pub google_client_secret: String,
+    pub onedrive_client_id: String,
 }
 
 /// The user's word on whether a program is a game to record.
@@ -88,6 +93,9 @@ impl Default for Config {
             manual_hotkey: Some("Ctrl+Alt+F9".to_string()),
             auto_detect_games: true,
             game_rules: Vec::new(),
+            google_client_id: String::new(),
+            google_client_secret: String::new(),
+            onedrive_client_id: String::new(),
         }
     }
 }
@@ -139,7 +147,7 @@ pub fn detect_region(region: RegionPct) -> RegionPct {
     RegionPct { x, w: right - x, ..region }
 }
 
-fn config_dir() -> Result<PathBuf> {
+pub fn config_dir() -> Result<PathBuf> {
     let appdata = std::env::var("APPDATA").context("找不到 APPDATA 環境變數")?;
     Ok(PathBuf::from(appdata).join("OwnClips"))
 }

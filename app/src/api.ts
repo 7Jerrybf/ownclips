@@ -73,6 +73,35 @@ export interface Config {
   /** Record any game in the foreground, not only Valorant and League matches. */
   auto_detect_games: boolean;
   game_rules: GameRule[];
+  /** OAuth app credentials for Google Drive / OneDrive sharing; empty uses the built-in ones. */
+  google_client_id: string;
+  google_client_secret: string;
+  onedrive_client_id: string;
+}
+
+export type ShareProvider = "catbox" | "litterbox" | "google" | "onedrive";
+
+export interface AccountStatus {
+  configured: boolean;
+  connected: boolean;
+}
+
+export interface ShareStatus {
+  google: AccountStatus;
+  onedrive: AccountStatus;
+}
+
+export interface ShareRecord {
+  provider: ShareProvider;
+  url: string;
+  /** Unix ms. */
+  at: number;
+}
+
+export interface ShareProgress {
+  path: string;
+  sent: number;
+  total: number;
 }
 
 /** Whether a program (by file name, e.g. "eldenring.exe") is a game to record. */
@@ -159,6 +188,12 @@ export const api = {
   deleteMatches: (videos: string[]) => invoke<number>("delete_matches", { videos }),
   reveal: (path: string) => invoke<void>("reveal", { path }),
   openPath: (path: string) => invoke<void>("open_path", { path }),
+  shareStatus: () => invoke<ShareStatus>("share_status"),
+  connectAccount: (provider: ShareProvider) => invoke<void>("connect_account", { provider }),
+  disconnectAccount: (provider: ShareProvider) => invoke<void>("disconnect_account", { provider }),
+  shareFile: (path: string, provider: ShareProvider) => invoke<ShareRecord>("share_file", { path, provider }),
+  getShare: (path: string) => invoke<ShareRecord | null>("get_share", { path }),
+  openUrl: (url: string) => invoke<void>("open_url", { url }),
   cutRange: (video: string, start: number, end: number) => invoke<string>("cut_range", { video, start, end }),
   listClips: () => invoke<ClipSummary[]>("list_clips"),
   deleteClips: (paths: string[]) => invoke<number>("delete_clips", { paths }),

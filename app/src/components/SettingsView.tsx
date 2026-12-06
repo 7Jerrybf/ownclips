@@ -1,7 +1,7 @@
 // Settings, saved automatically as they change.
 import { open } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AudioDevice, AudioMode, Config, StorageUsage, VideoCodec, VideoQuality } from "../api";
+import type { AudioDevice, AudioMode, Config, ShareStatus, StorageUsage, VideoCodec, VideoQuality } from "../api";
 import { api } from "../api";
 import { Calibration } from "./Calibration";
 import { GameRules } from "./GameRules";
@@ -68,6 +68,8 @@ export function SettingsView({
   const [usage, setUsage] = useState<StorageUsage | null>(null);
   const [confirmClean, setConfirmClean] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [share, setShare] = useState<ShareStatus | null>(null);
+  const [linking, setLinking] = useState<"google" | "onedrive" | null>(null);
   const [mics, setMics] = useState<AudioDevice[]>([]);
   const first = useRef(true);
 
@@ -77,6 +79,7 @@ export function SettingsView({
       .then(setCfg)
       .catch((e) => notify(String(e), "error"));
     api.ffmpegAvailable().then(setFfmpeg);
+    api.shareStatus().then(setShare).catch(() => {});
     api
       .listMicrophones()
       .then(setMics)
@@ -424,6 +427,87 @@ export function SettingsView({
               )}
             </div>
           )}
+        </div>
+
+        <div className="section-title">分享</div>
+        <div className="section">
+          {(["google", "onedrive"] as const).map((p) => {
+            const name = p === "google" ? "Google Drive" : "OneDrive";
+            const st = share?.[p];
+            return (
+              <div className="field" key={p}>
+                <div className="field-label">
+                  <b>{name}</b>
+                  <span>
+                    {!st?.configured
+                      ? "需要先填入 OAuth Client ID(見下方)"
+                      : st.connected
+                        ? "已連結 · 影片會傳到你自己的雲端"
+                        : "尚未連結"}
+                  </span>
+                </div>
+                {st?.connected ? (
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      api
+                        .disconnectAccount(p)
+                        .then(() => api.shareStatus().then(setShare))
+                        .catch((e) => notify(String(e), "error"))
+                    }
+                  >
+                    中斷連結
+                  </button>
+                ) : (
+                  <button
+                    className="btn"
+                    disabled={!st?.configured || linking !== null}
+                    onClick={async () => {
+                      setLinking(p);
+                      try {
+                        await api.connectAccount(p);
+                        setShare(await api.shareStatus());
+                        notify(`已連結 ${name}`, "success");
+                      } catch (e) {
+                        notify(String(e), "error");
+                      } finally {
+                        setLinking(null);
+                      }
+                    }}
+                  >
+                    {linking === p ? "請在瀏覽器完成登入…" : "連結"}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <div className="field">
+            <div className="field-label">
+              <b>OAuth Client ID</b>
+              <span>正式版已內建時可留空;自行編譯請填入自己註冊的(Google 需要 Client Secret)</span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, width: 300 }}>
+              <input
+                className="text-input"
+                placeholder="Google Client ID"
+                value={cfg.google_client_id}
+                onChange={(e) => set("google_client_id", e.target.value)}
+              />
+              <input
+                className="text-input"
+                type="password"
+                placeholder="Google Client Secret"
+                value={cfg.google_client_secret}
+                onChange={(e) => set("google_client_secret", e.target.value)}
+              />
+              <input
+                className="text-input"
+                placeholder="OneDrive Application (client) ID"
+                value={cfg.onedrive_client_id}
+                onChange={(e) => set("onedrive_client_id", e.target.value)}
+              />
+            </div>
+          </div>
         </div>
 
         <div className="section-title">錄影快捷鍵</div>

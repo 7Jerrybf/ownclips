@@ -3062,12 +3062,16 @@ name = "ownclips"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "chrono",
  "ctrlc",
+ "getrandom 0.3.4",
  "image",
  "serde",
  "serde_json",
+ "sha2",
  "ureq",
+ "urlencoding",
  "wasapi",
  "windows-capture",
 ]

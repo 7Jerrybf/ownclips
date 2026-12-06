@@ -122,3 +122,19 @@ app/                 Tauri 桌面 app
 - **偵測以 1440p 調校**：其他解析度理論上可以用（座標都用相對比例），但還沒實測過；非 16:9 的螢幕需要自己校準。
 - **安裝檔沒有數位簽章**：安裝時 Windows 會跳出 SmartScreen 警告。
 - **還沒做**：縮到系統匣常駐、開機自動啟動。
+
+## 分享連結(Google Drive / OneDrive / catbox.moe)
+
+`src/share.rs`。影片直接從使用者電腦傳到他們自己的雲端,不經過任何我們的伺服器,所以沒有營運成本。
+
+- **catbox.moe**:免登入、匿名公開、單檔 ≤ 200 MB。非官方 API,可能隨時變動。
+- **Google Drive / OneDrive**:瀏覽器登入(loopback + PKCE),只存 refresh token 在 `%APPDATA%\OwnClips\accounts.json`;上傳後設成「知道連結者可檢視」。
+
+這兩個需要各註冊一次免費的 OAuth 應用程式,Client ID 在編譯時以環境變數內建,或由使用者填在設定 → 分享:
+
+| 服務 | 註冊 | 設定 | 環境變數 |
+|---|---|---|---|
+| Google | Google Cloud Console → API 與服務 → 啟用 Google Drive API → OAuth 同意畫面 → 建立「桌面應用程式」用戶端 | 範圍 `drive.file`(非敏感範圍) | `OWNCLIPS_GOOGLE_CLIENT_ID`、`OWNCLIPS_GOOGLE_CLIENT_SECRET` |
+| OneDrive | Azure Portal → App registrations → 帳戶類型選「僅個人 Microsoft 帳戶」→ 平台選「行動和桌面應用程式」,重新導向 URI 填 `http://localhost` | 權限 `Files.ReadWrite.AppFolder` | `OWNCLIPS_ONEDRIVE_CLIENT_ID` |
+
+Google 的 OAuth 同意畫面在「測試中」狀態只有加入測試使用者的帳號能登入,對外發布前要切到「正式版」。

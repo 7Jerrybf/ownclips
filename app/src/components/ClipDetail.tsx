@@ -6,6 +6,7 @@ import { clock, shortDate, size, stampOf } from "../format";
 import { clipTitle } from "./HighlightsView";
 import { IconBack, IconFolder, IconMatches, IconTrash } from "./Icons";
 import { Player } from "./Player";
+import { ShareButton } from "./ShareButton";
 import { Timeline } from "./Timeline";
 
 export function ClipDetail({
@@ -80,6 +81,7 @@ export function ClipDetail({
               <IconMatches size={16} /> 原始錄影
             </button>
           )}
+          <ShareButton path={clip.path} notify={notify} />
           <button className="btn" onClick={() => api.reveal(clip.path)}>
             <IconFolder size={16} /> 在資料夾中顯示
           </button>

@@ -12,6 +12,10 @@ image = "0.25"
 wasapi = "0.26"
 chrono = "0.4"
 ctrlc = "3"
+base64 = "0.22"
+sha2 = "0.10"
+getrandom = "0.3"
+urlencoding = "2"
 # League's local Live Client Data API (HTTPS with a self-signed certificate).
 ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
 
