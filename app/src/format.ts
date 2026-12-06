@@ -1,4 +1,5 @@
 import type { EventKind, Game, MatchEvent } from "./api";
+import { locale, t, type Key } from "./i18n";
 
 /** 83.4 -> "1:23" (or "1:02:03" past an hour). */
 export function clock(seconds: number): string {
@@ -14,12 +15,12 @@ export function size(bytes: number): string {
   return `${Math.round(bytes / 1024 ** 2)} MB`;
 }
 
-export const gameLabel: Record<Game, string> = { valorant: "Valorant", league: "英雄聯盟", other: "其他" };
+export const gameLabel = (game: Game) => t(`game.${game}` as Key);
 
 /** Only these games report kills, deaths and assists; other recordings have none. */
 export const hasKda = (game: Game) => game === "valorant" || game === "league";
 
-export const kindLabel: Record<EventKind, string> = { kill: "擊殺", death: "死亡", assist: "助攻" };
+export const kindLabel = (kind: EventKind) => t(`kind.${kind}` as Key);
 
 /** "Ctrl+Alt+KeyR" -> "Ctrl+Alt+R", "Ctrl+Digit1" -> "Ctrl+1". */
 export const hotkeyLabel = (hotkey: string) => hotkey.replace(/(Key|Digit)(\w)$/, "$2");
@@ -40,7 +41,6 @@ export function clipAt(at: string): string {
   return m ? `${Number(m[1])}:${m[2]}` : at;
 }
 
-const WEEKDAYS = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 const pad = (n: number) => String(n).padStart(2, "0");
 const localKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
@@ -63,15 +63,18 @@ function daysAgo(key: string, now: Date): number {
   return Math.round((today.getTime() - day.getTime()) / 86_400_000);
 }
 
-/** Heading for a day: "今天" / "昨天" / "10月20日", with the weekday. */
+/** Heading for a day: "Today" / "Yesterday" / "Oct 20", with the weekday. */
 export function dayLabel(key: string, now = new Date()): { title: string; sub: string } {
   const day = parseKey(key);
   if (!day) return { title: key, sub: "" };
-  const weekday = WEEKDAYS[day.getDay()];
-  const date = `${day.getFullYear() === now.getFullYear() ? "" : `${day.getFullYear()}年`}${day.getMonth() + 1}月${day.getDate()}日`;
+  const weekday = day.toLocaleDateString(locale(), { weekday: "short" });
+  const date = day.toLocaleDateString(
+    locale(),
+    day.getFullYear() === now.getFullYear() ? { month: "long", day: "numeric" } : { year: "numeric", month: "long", day: "numeric" },
+  );
   const ago = daysAgo(key, now);
-  if (ago === 0) return { title: "今天", sub: `${date} ${weekday}` };
-  if (ago === 1) return { title: "昨天", sub: `${date} ${weekday}` };
+  if (ago === 0) return { title: t("date.today"), sub: `${date} ${weekday}` };
+  if (ago === 1) return { title: t("date.yesterday"), sub: `${date} ${weekday}` };
   return { title: date, sub: weekday };
 }
 

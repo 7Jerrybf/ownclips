@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EventKind, MatchSummary } from "../api";
 import { api, fileUrl } from "../api";
 import { clock, count, gameLabel, hasKda, kindLabel, shortDate } from "../format";
+import { t } from "../i18n";
 import { type Highlight, highlights, killLabel } from "../highlights";
 import {
   IconAssist,
@@ -41,6 +42,7 @@ export function MatchDetail({
   post,
   initialRange,
   onBack,
+  onExported,
   notify,
 }: {
   match: MatchSummary;
@@ -49,6 +51,8 @@ export function MatchDetail({
   /** Start playing this range right away (opened from the highlights page). */
   initialRange?: [number, number];
   onBack: () => void;
+  /** A range was exported as a clip (its path); the app opens it. */
+  onExported: (path: string) => void;
   notify: (message: string, kind?: "error" | "success") => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -68,7 +72,7 @@ export function MatchDetail({
     setReanalyzing(0);
     try {
       await api.reanalyze(match.video);
-      notify("已重新偵測擊殺 / 死亡 / 助攻", "success");
+      notify(t("md.reanalyzed"), "success");
     } catch (e) {
       notify(String(e), "error");
     }
@@ -154,9 +158,9 @@ export function MatchDetail({
     setBusy(true);
     try {
       const path = await api.cutRange(match.video, start, end);
-      notify(`已匯出 ${clock(start)} – ${clock(end)}`, "success");
-      void api.reveal(path);
+      notify(t("md.exported", { range: `${clock(start)} – ${clock(end)}` }), "success");
       setRange([null, null]);
+      onExported(path);
     } catch (err) {
       notify(String(err), "error");
     }
@@ -170,7 +174,7 @@ export function MatchDetail({
   return (
     <div className="page">
       <button className="btn ghost back" onClick={onBack}>
-        <IconBack size={16} /> 返回
+        <IconBack size={16} /> {t("common.back")}
       </button>
       <div className="page-head">
         <div>
@@ -181,7 +185,7 @@ export function MatchDetail({
             </span>
           </h1>
           <div className="page-sub">
-            {gameLabel[match.info.game]} · {shortDate(match.info.started_at)} · {clock(duration)}
+            {gameLabel(match.info.game)} · {shortDate(match.info.started_at)} · {clock(duration)}
           </div>
         </div>
         <div className="page-actions">
@@ -189,9 +193,9 @@ export function MatchDetail({
             className={`btn ${match.info.keep ? "keep-on" : ""}`}
             disabled={match.recording}
             onClick={() => api.setKeep(match.video, !match.info.keep).catch((e) => notify(String(e), "error"))}
-            title="保留的錄影超過容量上限時不會被自動刪除"
+            title={t("md.keepTip")}
           >
-            <IconKeep size={16} filled={match.info.keep} /> {match.info.keep ? "已保留" : "保留"}
+            <IconKeep size={16} filled={match.info.keep} /> {match.info.keep ? t("md.kept") : t("md.keep")}
           </button>
           <ShareButton path={match.video} disabled={match.recording} notify={notify} />
           {match.info.game === "valorant" && (
@@ -199,9 +203,9 @@ export function MatchDetail({
               className="btn"
               disabled={reanalyzing !== null || match.recording}
               onClick={reanalyze}
-              title="用最新的偵測方式重新掃描整場錄影,補上漏掉的擊殺 / 死亡 / 助攻"
+              title={t("md.reanalyzeTip")}
             >
-              {reanalyzing === null ? "重新偵測 KDA" : `偵測中… ${Math.round(reanalyzing * 100)}%`}
+              {reanalyzing === null ? t("md.reanalyze") : t("md.reanalyzing", { p: Math.round(reanalyzing * 100) })}
             </button>
           )}
         </div>
@@ -256,14 +260,14 @@ export function MatchDetail({
                 <button
                   className={`player-btn ${rin !== null ? "on" : ""}`}
                   onClick={() => setRange([current, null])}
-                  title={rin !== null ? `起點 ${clock(rin)} · 按這裡改成目前位置 ( I )` : "設為起點 ( I )"}
+                  title={rin !== null ? t("md.inSet", { t: clock(rin) }) : t("md.inNew")}
                 >
                   <IconMarkIn size={18} />
                 </button>
                 <button
                   className={`player-btn ${rout !== null ? "on" : ""}`}
                   onClick={() => setRange(([s]) => [s ?? 0, current])}
-                  title={rout !== null ? `終點 ${clock(rout)} · 按這裡改成目前位置 ( O )` : "設為終點 ( O )"}
+                  title={rout !== null ? t("md.outSet", { t: clock(rout) }) : t("md.outNew")}
                 >
                   <IconMarkOut size={18} />
                 </button>
@@ -271,12 +275,12 @@ export function MatchDetail({
                   className="player-btn"
                   disabled={busy || rin === null || rout === null || rout <= rin}
                   onClick={() => rin !== null && rout !== null && exportRange(rin, rout)}
-                  title={rin !== null && rout !== null ? `匯出 ${clock(rin)} – ${clock(rout)} 成影片檔` : "匯出選取的片段(先設起點與終點)"}
+                  title={rin !== null && rout !== null ? t("md.exportRange", { range: `${clock(rin)} – ${clock(rout)}` }) : t("md.exportHint")}
                 >
                   <IconScissors size={18} />
                 </button>
                 {rin !== null && (
-                  <button className="player-btn" onClick={() => setRange([null, null])} title="清除起終點">
+                  <button className="player-btn" onClick={() => setRange([null, null])} title={t("md.clearRange")}>
                     <IconX size={18} />
                   </button>
                 )}
@@ -290,43 +294,43 @@ export function MatchDetail({
             <div className="legend">
               <span>
                 <i style={{ background: "var(--kill)" }} />
-                擊殺
+                {t("kind.kill")}
               </span>
               <span>
                 <i style={{ background: "var(--death)" }} />
-                死亡
+                {t("kind.death")}
               </span>
               <span>
                 <i style={{ background: "var(--assist)" }} />
-                助攻
+                {t("kind.assist")}
               </span>
               <span>
                 <i style={{ background: "rgba(255, 201, 64, 0.35)" }} />
-                精華
+                {t("md.legendHighlight")}
               </span>
             </div>
             ) : (
               <div />
             )}
             <span>
-              <span className="kbd">Space</span>播放 <span className="kbd">←</span>
-              <span className="kbd">→</span>5 秒 {kda && (<><span className="kbd">,</span>
-              <span className="kbd">.</span>跳事件 </>)}<span className="kbd">&lt;</span>
-              <span className="kbd">&gt;</span>倍速 <span className="kbd">F</span>全螢幕 <span className="kbd">I</span>
-              <span className="kbd">O</span>起終點 · 拖曳把手微調
+              <span className="kbd">Space</span>{t("md.keyPlay")} <span className="kbd">←</span>
+              <span className="kbd">→</span>{t("md.keySeek")} {kda && (<><span className="kbd">,</span>
+              <span className="kbd">.</span>{t("md.keyEvent")} </>)}<span className="kbd">&lt;</span>
+              <span className="kbd">&gt;</span>{t("md.keySpeed")} <span className="kbd">F</span>{t("md.keyFullscreen")} <span className="kbd">I</span>
+              <span className="kbd">O</span>{t("md.keyRange")}
             </span>
           </div>
 
           {kda && (
           <div className="page-head" style={{ marginTop: 28, marginBottom: 14 }}>
             <h2 className="page-title" style={{ fontSize: 18 }}>
-              精華區間 · {ranges.length}
+              {t("md.ranges", { n: ranges.length })}
             </h2>
           </div>
           )}
           {!kda ? null : ranges.length === 0 ? (
             <div className="empty" style={{ padding: 28 }}>
-              無擊殺
+              {t("md.noKills")}
             </div>
           ) : (
             <div className="highlight-list">
@@ -351,24 +355,24 @@ export function MatchDetail({
               <b className="num" style={{ color: "var(--kill)" }}>
                 {count(events, "kill")}
               </b>
-              <span>擊殺</span>
+              <span>{t("kind.kill")}</span>
             </div>
             <div className="stat">
               <b className="num" style={{ color: "var(--death)" }}>
                 {count(events, "death")}
               </b>
-              <span>死亡</span>
+              <span>{t("kind.death")}</span>
             </div>
             <div className="stat">
               <b className="num" style={{ color: "var(--assist)" }}>
                 {count(events, "assist")}
               </b>
-              <span>助攻</span>
+              <span>{t("kind.assist")}</span>
             </div>
           </div>
-          <h3>事件 · {events.length}</h3>
+          <h3>{t("md.events", { n: events.length })}</h3>
           <div className="event-list">
-            {events.length === 0 && <div style={{ padding: 16, color: "var(--muted)" }}>這場沒有偵測到事件</div>}
+            {events.length === 0 && <div style={{ padding: 16, color: "var(--muted)" }}>{t("md.noEvents")}</div>}
             {events.map((e, i) => (
               <button
                 key={i}
@@ -379,7 +383,7 @@ export function MatchDetail({
                 }}
               >
                 <EventIcon kind={e.kind} />
-                {kindLabel[e.kind]}
+                {kindLabel(e.kind)}
                 <span className="t num">{clock(e.t)}</span>
               </button>
             ))}
@@ -413,18 +417,18 @@ function HighlightRow({
         {clock(h.start)} – {clock(h.end)}
       </span>
       <span className={`chip ${h.kills >= 2 ? "gold" : "kill"}`}>{killLabel(h.kills)}</span>
-      <span className="card-meta num">{Math.round(h.end - h.start)} 秒</span>
+      <span className="card-meta num">{t("md.seconds", { n: Math.round(h.end - h.start) })}</span>
       <button
         className="btn sm ghost"
         style={{ marginLeft: "auto" }}
         disabled={busy}
-        title="把這段存成獨立的影片檔"
+        title={t("md.saveRange")}
         onClick={(e) => {
           e.stopPropagation();
           onExport();
         }}
       >
-        <IconFolder size={14} /> 匯出
+        <IconFolder size={14} /> {t("md.export")}
       </button>
     </div>
   );

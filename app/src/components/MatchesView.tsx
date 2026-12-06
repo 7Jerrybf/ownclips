@@ -6,6 +6,7 @@ import { DayGroups, RangeFilter } from "./DayGroups";
 import { IconAssist, IconDeath, IconFolder, IconKeep, IconKill, IconMatches, IconRefresh, IconTrash } from "./Icons";
 import { Check, SelectBar, useSelection } from "./Selection";
 import { VideoThumb } from "./VideoThumb";
+import { t } from "../i18n";
 
 export function MatchesView({
   matches,
@@ -47,7 +48,7 @@ export function MatchesView({
     setDeleting(true);
     try {
       const n = await api.deleteMatches(selected.map((m) => m.video));
-      notify(`已移到回收筒 · ${n} 段`, "success");
+      notify(t("common.trashedCount", { count: t("common.unitMatches", { n }) }), "success");
       clear();
       onChanged();
     } catch (e) {
@@ -68,7 +69,7 @@ export function MatchesView({
   async function remove(m: MatchSummary) {
     try {
       await api.deleteMatches([m.video]);
-      notify("已移到回收筒", "success");
+      notify(t("common.trashed"), "success");
       onChanged();
     } catch (e) {
       notify(String(e), "error");
@@ -91,16 +92,17 @@ export function MatchesView({
     <div className={`page ${selecting ? "selecting" : ""}`}>
       <div className="page-head">
         <div>
-          <h1 className="page-title">錄影</h1>
+          <h1 className="page-title">{t("nav.matches")}</h1>
           <div className="page-sub num">
-            {matches.length} 段{anyKda && ` · ${totalKills} 擊殺`}
+            {t("common.unitMatches", { n: matches.length })}
+            {anyKda && ` · ${t("matches.kills", { n: totalKills })}`}
           </div>
         </div>
         <div className="page-actions">
-          <button className="btn ghost icon-btn" title="重新整理" onClick={onChanged}>
+          <button className="btn ghost icon-btn" title={t("matches.refresh")} onClick={onChanged}>
             <IconRefresh size={16} />
           </button>
-          <button className="btn ghost icon-btn" title="錄影資料夾" onClick={() => api.recordingsDir().then(api.openPath)}>
+          <button className="btn ghost icon-btn" title={t("matches.folder")} onClick={() => api.recordingsDir().then(api.openPath)}>
             <IconFolder size={16} />
           </button>
         </div>
@@ -115,8 +117,8 @@ export function MatchesView({
       {shown.length === 0 ? (
         <div className="empty">
           <IconMatches size={34} />
-          <h3>{matches.length === 0 ? "尚無錄影" : "無錄影"}</h3>
-          {matches.length === 0 && <div>開打自動錄影</div>}
+          <h3>{matches.length === 0 ? t("matches.empty") : t("matches.none")}</h3>
+          {matches.length === 0 && <div>{t("matches.emptyHint")}</div>}
         </div>
       ) : (
         <DayGroups
@@ -124,7 +126,7 @@ export function MatchesView({
           startedAt={(m) => m.info.started_at}
           summary={daySummary}
           headStart={(day) => (
-            <Check state={sel.state(selectable(day))} onClick={() => pick(selectable(day))} title="選取整天" />
+            <Check state={sel.state(selectable(day))} onClick={() => pick(selectable(day))} title={t("common.selectDay")} />
           )}
         >
           {(m) => {
@@ -157,10 +159,10 @@ export function MatchesView({
                   <div className="shade" />
                   <div className="badge-tl">
                     {m.recording && <span className="chip rec">● REC</span>}
-                    {m.info.game === "league" && <span className="chip">{gameLabel.league}</span>}
+                    {m.info.game === "league" && <span className="chip">{gameLabel("league")}</span>}
                     <span className="chip">{m.info.mode}</span>
                     {m.info.keep && (
-                      <span className="chip keep" title="已保留">
+                      <span className="chip keep" title={t("matches.kept")}>
                         <IconKeep size={12} filled />
                       </span>
                     )}
@@ -179,14 +181,14 @@ export function MatchesView({
                   <div className="card-row">
                     {kda && (
                       <>
-                        <span className="chip kill num" title="擊殺">
+                        <span className="chip kill num" title={t("kind.kill")}>
                           <IconKill size={12} /> {kills}
                         </span>
-                        <span className="chip death num" title="死亡">
+                        <span className="chip death num" title={t("kind.death")}>
                           <IconDeath size={12} /> {deaths}
                         </span>
                         {assists > 0 && (
-                          <span className="chip assist num" title="助攻">
+                          <span className="chip assist num" title={t("kind.assist")}>
                             <IconAssist size={12} /> {assists}
                           </span>
                         )}
@@ -215,28 +217,28 @@ export function MatchesView({
                       {confirm === m.video && !selecting ? (
                         <>
                           <button className="btn sm danger" onClick={() => remove(m)}>
-                            刪除
+                            {t("common.delete")}
                           </button>
                           <button className="btn sm ghost" onClick={() => setConfirm(null)}>
-                            取消
+                            {t("common.cancel")}
                           </button>
                         </>
                       ) : (
                         <>
                           <button
                             className={`btn sm ghost ${m.info.keep ? "keep-on" : ""}`}
-                            title={m.info.keep ? "取消保留" : "保留(不自動清理)"}
+                            title={m.info.keep ? t("matches.unkeep") : t("matches.keep")}
                             disabled={m.recording}
                             onClick={() => toggleKeep(m)}
                           >
                             <IconKeep size={15} filled={m.info.keep} />
                           </button>
-                          <button className="btn sm ghost" title="在檔案總管顯示" onClick={() => api.reveal(m.video)}>
+                          <button className="btn sm ghost" title={t("common.reveal")} onClick={() => api.reveal(m.video)}>
                             <IconFolder size={15} />
                           </button>
                           <button
                             className="btn sm ghost"
-                            title={selecting ? `刪除已選` : "刪除"}
+                            title={selecting ? t("matches.deleteSelected") : t("common.delete")}
                             disabled={m.recording}
                             onClick={() => askDelete(m)}
                           >
@@ -260,7 +262,7 @@ export function MatchesView({
         onAll={() => pick(selectable(shown))}
         confirming={confirmBulk}
         busy={deleting}
-        warning={selectedKept > 0 ? `含 ${selectedKept} 段已保留` : null}
+        warning={selectedKept > 0 ? t("matches.keptWarning", { n: selectedKept }) : null}
         onDelete={() => setConfirmBulk(true)}
         onConfirm={removeSelected}
         onCancel={() => setConfirmBulk(false)}
@@ -278,8 +280,8 @@ function selectable(ms: MatchSummary[]): string[] {
 function daySummary(day: MatchSummary[]) {
   const kdaMatches = day.filter((m) => hasKda(m.info.game));
   const total = (kind: "kill" | "death" | "assist") => kdaMatches.reduce((n, m) => n + count(m.info.events, kind), 0);
-  if (kdaMatches.length === 0) return `${day.length} 段`;
-  return `${day.length} 段 · ${total("kill")} / ${total("death")} / ${total("assist")}`;
+  if (kdaMatches.length === 0) return t("common.unitMatches", { n: day.length });
+  return `${t("common.unitMatches", { n: day.length })} · ${total("kill")} / ${total("death")} / ${total("assist")}`;
 }
 
 /** A representative frame: the middle kill, or a third of the way in. */

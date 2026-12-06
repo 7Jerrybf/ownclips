@@ -77,6 +77,8 @@ export interface Config {
   google_client_id: string;
   google_client_secret: string;
   onedrive_client_id: string;
+  /** Interface language: "zh_TW", "en", or "" to follow the system. */
+  language: string;
 }
 
 export type ShareProvider = "catbox" | "litterbox" | "google" | "onedrive";

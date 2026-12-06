@@ -4,18 +4,21 @@ import type { ClipSummary, MatchSummary, RecorderStatus, Toast } from "./api";
 import { api } from "./api";
 import { ClipDetail } from "./components/ClipDetail";
 import { HighlightsView } from "./components/HighlightsView";
-import { IconAssist, IconClips, IconDeath, IconKill, IconMatches, IconPlay, IconSettings } from "./components/Icons";
+import { IconClips, IconMatches, IconSettings } from "./components/Icons";
 import { MatchDetail } from "./components/MatchDetail";
 import { MatchesView } from "./components/MatchesView";
 import { SettingsView } from "./components/SettingsView";
 import { Toasts, type ToastItem } from "./components/Toasts";
 import { UpdateCard, useUpdates } from "./components/Update";
 import { SourcePicker } from "./components/SourcePicker";
+import { TitleBar } from "./components/TitleBar";
 import { clock, hotkeyLabel } from "./format";
+import { resolveLang, t, useLang } from "./i18n";
 
 type Page = "matches" | "highlights" | "settings";
 
 export default function App() {
+  const { setLang } = useLang(); // also redraws the app when the language changes
   const [page, setPage] = useState<Page>("matches");
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [open, setOpen] = useState<{ match: MatchSummary; range?: [number, number] } | null>(null);
@@ -47,8 +50,30 @@ export default function App() {
       setCalibrated(!!c.killfeed_region);
       setHotkey(c.manual_hotkey);
       setClipSecs([c.clip_pre_seconds, c.clip_post_seconds]);
+      const lang = resolveLang(c.language);
+      setLang(lang);
+      // Remember the language picked from the system, so the tray menu and
+      // notifications from the backend use it too.
+      if (!c.language) api.saveConfig({ ...c, language: lang }).catch(() => {});
     });
-  }, [notify, refreshClips]);
+  }, [notify, refreshClips, setLang]);
+
+  // A clip was just exported: show it.
+  const openClipByPath = useCallback(async (path: string) => {
+    const same = (a: string, b: string) => a.replace(/\//g, "\\").toLowerCase() === b.replace(/\//g, "\\").toLowerCase();
+    try {
+      const list = await api.listClips();
+      setClips(list);
+      const clip = list.find((c) => same(c.path, path));
+      if (clip) {
+        setPage("highlights");
+        setOpen(null);
+        setOpenClip(clip);
+      }
+    } catch (e) {
+      notify(String(e), "error");
+    }
+  }, [notify]);
 
   useEffect(() => {
     refresh();
@@ -86,22 +111,35 @@ export default function App() {
   };
 
   return (
-    <div className="shell">
+    <div className="app">
+      <TitleBar title="OwnClips" />
+      <div className="shell">
       <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">
-            <IconPlay size={14} />
-          </div>
-          OwnClips
-        </div>
-        <button className={`nav-item ${page === "matches" ? "active" : ""}`} onClick={() => go("matches")}>
-          <IconMatches /> 錄影 <span className="count num">{matches.length}</span>
+        <button
+          className={`nav-item ${page === "matches" ? "active" : ""}`}
+          title={t("nav.matches")}
+          aria-label={t("nav.matches")}
+          onClick={() => go("matches")}
+        >
+          <IconMatches size={22} />
+          {matches.length > 0 && <span className="count num">{matches.length}</span>}
         </button>
-        <button className={`nav-item ${page === "highlights" ? "active" : ""}`} onClick={() => go("highlights")}>
-          <IconClips /> 精華 <span className="count num">{clips.length}</span>
+        <button
+          className={`nav-item ${page === "highlights" ? "active" : ""}`}
+          title={t("nav.highlights")}
+          aria-label={t("nav.highlights")}
+          onClick={() => go("highlights")}
+        >
+          <IconClips size={22} />
+          {clips.length > 0 && <span className="count num">{clips.length}</span>}
         </button>
-        <button className={`nav-item ${page === "settings" ? "active" : ""}`} onClick={() => go("settings")}>
-          <IconSettings /> 設定
+        <button
+          className={`nav-item ${page === "settings" ? "active" : ""}`}
+          title={t("nav.settings")}
+          aria-label={t("nav.settings")}
+          onClick={() => go("settings")}
+        >
+          <IconSettings size={22} />
         </button>
         <div className="sidebar-spacer" />
         <UpdateCard updates={updates} recording={status?.state === "recording"} />
@@ -124,6 +162,7 @@ export default function App() {
             post={clipSecs[1]}
             initialRange={open.range}
             onBack={() => setOpen(null)}
+            onExported={openClipByPath}
             notify={notify}
           />
         ) : page === "matches" ? (
@@ -154,6 +193,7 @@ export default function App() {
           }}
         />
       )}
+      </div>
       <Toasts items={toasts} />
     </div>
   );
@@ -199,37 +239,33 @@ function StatusCard({
   if (recording && status.manual) {
     return (
       <div className="status-card recording">
-        <button className="rec-btn on" disabled={stopping} title={keys ? `停止 (${keys})` : "停止"} onClick={stop}>
+        <button
+          className="rec-btn on"
+          disabled={stopping}
+          title={keys ? t("rec.stopKeys", { keys }) : t("rec.stop")}
+          aria-label={t("rec.stop")}
+          onClick={stop}
+        >
           <span className="rec-dot stop" />
-          <span className="num">{clock(elapsed)}</span>
         </button>
-        <div className="status-sub">{status.map}</div>
+        <span className="num status-time" title={status.map ?? undefined}>
+          {clock(elapsed)}
+        </span>
       </div>
     );
   }
   if (recording) {
+    // Manual recordings and games noticed in the foreground report no kills.
+    const kd = `${t("kind.kill")} ${status.kills} · ${t("kind.death")} ${status.deaths} · ${t("kind.assist")} ${status.assists}`;
     return (
-      <div className="status-card recording">
-        <div className="status-head">
-          <span className="dot live" /> 錄影中 <span className="num" style={{ marginLeft: "auto" }}>{clock(elapsed)}</span>
-        </div>
-        <div className="status-sub">
-          {status.mode} · {status.map}
-        </div>
-        {/* Manual recordings and games noticed in the foreground report no kills. */}
-        {!status.manual && (
-        <div className="status-kd num">
-          <span style={{ color: "var(--kill)" }} title="擊殺">
-            <IconKill size={13} /> {status.kills}
-          </span>
-          <span style={{ color: "var(--death)" }} title="死亡">
-            <IconDeath size={13} /> {status.deaths}
-          </span>
-          <span style={{ color: "var(--assist)" }} title="助攻">
-            <IconAssist size={13} /> {status.assists}
-          </span>
-        </div>
-        )}
+      <div className="status-card recording" title={`${t("rec.recording")}\n${status.mode} · ${status.map}\n${kd}`}>
+        <span className="dot live" />
+        <span className="num status-time">{clock(elapsed)}</span>
+        <span className="num status-kd" aria-label={kd}>
+          <span style={{ color: "var(--kill)" }}>{status.kills}</span>/
+          <span style={{ color: "var(--death)" }}>{status.deaths}</span>/
+          <span style={{ color: "var(--assist)" }}>{status.assists}</span>
+        </span>
       </div>
     );
   }
@@ -239,20 +275,19 @@ function StatusCard({
         className="rec-btn"
         disabled={!status}
         onClick={onRecord}
-        title={keys ? `選擇螢幕或視窗 · ${keys} 直接錄目前視窗` : "選擇螢幕或視窗"}
+        title={keys ? t("rec.pickKeys", { keys }) : t("rec.pick")}
+        aria-label={t("rec.button")}
       >
         <span className="rec-dot" />
-        錄影
-        {keys && <kbd>{keys}</kbd>}
       </button>
-      <div className="status-head">
-        <span className={`dot ${calibrated ? "ok" : ""}`} /> {calibrated ? "自動錄影待命" : "Killfeed 未校準"}
-        {!calibrated && (
-          <button className="btn sm" style={{ marginLeft: "auto" }} onClick={onFix}>
-            校準
-          </button>
-        )}
-      </div>
+      <button
+        className="dot-btn"
+        title={calibrated ? t("status.standby") : `${t("status.uncalibrated")} · ${t("status.calibrate")}`}
+        onClick={calibrated ? undefined : onFix}
+        style={calibrated ? { cursor: "default" } : undefined}
+      >
+        <span className={`dot ${calibrated ? "ok" : "warn"}`} />
+      </button>
     </div>
   );
 }

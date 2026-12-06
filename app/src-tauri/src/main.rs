@@ -35,6 +35,16 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+/// Whether the interface language (a setting, saved by the UI) is English.
+fn english() -> bool {
+    config::load().is_ok_and(|c| c.language == "en")
+}
+
+/// The text in the interface language: Traditional Chinese or English.
+fn tr(zh: &str, en: &str) -> String {
+    if english() { en } else { zh }.to_string()
+}
+
 // ---------- background auto recorder ----------
 
 #[derive(Serialize, Clone, Default)]
@@ -154,10 +164,13 @@ fn apply_notice(app: &AppHandle, status: &Mutex<RecorderStatus>, notice: Notice)
                     started_at: Some(now_ms()),
                     ..Default::default()
                 };
+                let en = english();
                 let message = if mode == ownclips::session::GAME_MODE {
-                    format!("偵測到遊戲,錄影中 · {map}")
+                    if en { format!("Game detected, recording · {map}") } else { format!("偵測到遊戲,錄影中 · {map}") }
                 } else if manual {
-                    format!("錄影中 · {map}")
+                    if en { format!("Recording · {map}") } else { format!("錄影中 · {map}") }
+                } else if en {
+                    format!("Match started, recording · {mode} · {map}")
                 } else {
                     format!("對局開始,錄影中 · {mode} · {map}")
                 };
@@ -174,23 +187,23 @@ fn apply_notice(app: &AppHandle, status: &Mutex<RecorderStatus>, notice: Notice)
             Notice::Processing { .. } => {
                 *s = RecorderStatus { state: "waiting".into(), ..Default::default() };
                 let _ = app.emit("library-changed", ());
-                Some(Toast { kind: "info".into(), message: "錄影結束,正在合成錄影檔…".into() })
+                Some(Toast { kind: "info".into(), message: tr("錄影結束,正在合成錄影檔…", "Recording ended, finishing the file…") })
             }
             Notice::Recovered { video } => {
                 let _ = app.emit("library-changed", ());
                 let name = video.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                Some(Toast { kind: "success".into(), message: format!("已救回上次未完成的錄影 {name}") })
+                Some(Toast { kind: "success".into(), message: if english() { format!("Recovered the unfinished recording {name}") } else { format!("已救回上次未完成的錄影 {name}") } })
             }
             // Muxing finishes in the background: the next recording may
             // already be running, so this must not touch the status.
             Notice::Stopped { .. } => {
                 let _ = app.emit("library-changed", ());
-                Some(Toast { kind: "stop".into(), message: "錄影已存檔".into() })
+                Some(Toast { kind: "stop".into(), message: tr("錄影已存檔", "Recording saved") })
             }
             Notice::Cleaned { deleted, freed } => {
                 let _ = app.emit("library-changed", ());
                 let gb = freed as f64 / ownclips::storage::GB as f64;
-                Some(Toast { kind: "info".into(), message: format!("超過容量上限,已刪除最舊的 {deleted} 場錄影({gb:.1} GB)") })
+                Some(Toast { kind: "info".into(), message: if english() { format!("Over the storage limit; deleted the oldest {deleted} recordings ({gb:.1} GB)") } else { format!("超過容量上限,已刪除最舊的 {deleted} 場錄影({gb:.1} GB)") } })
             }
             Notice::Skipped { reason } => Some(Toast { kind: "info".into(), message: reason }),
             Notice::Error(e) => {
@@ -222,6 +235,9 @@ const BACKGROUND_ARG: &str = "--background";
 struct Tray {
     icon: TrayIcon,
     status_item: MenuItem<Wry>,
+    open_item: MenuItem<Wry>,
+    folder_item: MenuItem<Wry>,
+    quit_item: MenuItem<Wry>,
     idle: Image<'static>,
     recording: Image<'static>,
 }
@@ -255,21 +271,24 @@ fn show_main(app: &AppHandle) {
 
 fn build_tray(app: &AppHandle) -> tauri::Result<Tray> {
     let (idle, recording) = tray_images();
-    let status_item = MenuItem::with_id(app, "status", "等待對局中", false, None::<&str>)?;
+    let status_item = MenuItem::with_id(app, "status", tr("等待對局中", "Waiting for a match"), false, None::<&str>)?;
+    let open_item = MenuItem::with_id(app, "open", tr("開啟 OwnClips", "Open OwnClips"), true, None::<&str>)?;
+    let folder_item = MenuItem::with_id(app, "folder", tr("開啟錄影資料夾", "Open recordings folder"), true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", tr("結束 OwnClips", "Quit OwnClips"), true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
             &status_item,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "open", "開啟 OwnClips", true, None::<&str>)?,
-            &MenuItem::with_id(app, "folder", "開啟錄影資料夾", true, None::<&str>)?,
+            &open_item,
+            &folder_item,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "結束 OwnClips", true, None::<&str>)?,
+            &quit_item,
         ],
     )?;
     let icon = TrayIconBuilder::with_id("main")
         .icon(idle.clone())
-        .tooltip("OwnClips · 等待對局中")
+        .tooltip(format!("OwnClips · {}", tr("等待對局中", "Waiting for a match")))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -289,17 +308,18 @@ fn build_tray(app: &AppHandle) -> tauri::Result<Tray> {
             }
         })
         .build(app)?;
-    Ok(Tray { icon, status_item, idle, recording })
+    Ok(Tray { icon, status_item, open_item, folder_item, quit_item, idle, recording })
 }
 
 fn update_tray(app: &AppHandle, s: &RecorderStatus) {
     let Some(tray) = app.try_state::<Tray>() else { return };
     let recording = s.state == "recording";
+    let recording_label = tr("錄影中", "Recording");
     let text = if recording && s.manual {
-        format!("錄影中 · {}", s.map.as_deref().unwrap_or("?"))
+        format!("{recording_label} · {}", s.map.as_deref().unwrap_or("?"))
     } else if recording {
         format!(
-            "錄影中 · {} · {}  {}/{}/{}",
+            "{recording_label} · {} · {}  {}/{}/{}",
             s.mode.as_deref().unwrap_or("?"),
             s.map.as_deref().unwrap_or("?"),
             s.kills,
@@ -307,8 +327,11 @@ fn update_tray(app: &AppHandle, s: &RecorderStatus) {
             s.assists
         )
     } else {
-        "等待對局中".to_string()
+        tr("等待對局中", "Waiting for a match")
     };
+    let _ = tray.open_item.set_text(tr("開啟 OwnClips", "Open OwnClips"));
+    let _ = tray.folder_item.set_text(tr("開啟錄影資料夾", "Open recordings folder"));
+    let _ = tray.quit_item.set_text(tr("結束 OwnClips", "Quit OwnClips"));
     let _ = tray.status_item.set_text(&text);
     let _ = tray.icon.set_tooltip(Some(format!("OwnClips · {text}")));
     let _ = tray.icon.set_icon(Some(if recording { tray.recording.clone() } else { tray.idle.clone() }));
@@ -404,7 +427,7 @@ fn toggle_manual(app: &AppHandle) {
     } else if let Some(w) = ownclips::capture::foreground_window() {
         Request::StartManual { target: Target::Window(w.hwnd) }
     } else {
-        let message = "這個視窗不能錄影,切到要錄的視窗再按快捷鍵".to_string();
+        let message = tr("這個視窗不能錄影,切到要錄的視窗再按快捷鍵", "This window cannot be recorded; switch to the window you want and press the shortcut again");
         let _ = app.emit("toast", Toast { kind: "error".into(), message });
         return;
     };
@@ -415,7 +438,13 @@ fn apply_hotkey(app: &AppHandle, hotkey: Option<&str>) -> CmdResult<()> {
     let shortcuts = app.global_shortcut();
     shortcuts.unregister_all().map_err(err)?;
     if let Some(h) = hotkey {
-        shortcuts.register(h).map_err(|e| format!("無法設定快捷鍵 {h},可能被其他程式佔用了: {e}"))?;
+        shortcuts.register(h).map_err(|e| {
+            if english() {
+                format!("Cannot set the shortcut {h}; another program may be using it: {e}")
+            } else {
+                format!("無法設定快捷鍵 {h},可能被其他程式佔用了: {e}")
+            }
+        })?;
     }
     Ok(())
 }
@@ -449,8 +478,12 @@ fn get_config() -> CmdResult<Config> {
 }
 
 #[tauri::command]
-fn save_config(cfg: Config) -> CmdResult<()> {
-    config::save(&cfg).map(|_| ()).map_err(err)
+fn save_config(app: AppHandle, cfg: Config) -> CmdResult<()> {
+    config::save(&cfg).map_err(err)?;
+    // The tray menu follows the interface language.
+    let status = app.state::<Background>().status.lock().unwrap().clone();
+    update_tray(&app, &status);
+    Ok(())
 }
 
 #[tauri::command]
@@ -617,7 +650,7 @@ async fn share_file(app: AppHandle, path: String, provider: ownclips::share::Pro
         let file = PathBuf::from(&path);
         let inside = file.canonicalize().ok().zip(root.canonicalize().ok()).is_some_and(|(f, r)| f.starts_with(r));
         if !inside || !file.is_file() || !clip::is_video(&file) {
-            return Err("只能分享錄影資料夾內的影片".to_string());
+            return Err(tr("只能分享錄影資料夾內的影片", "Only videos in the recordings folder can be shared"));
         }
         let mut last = 0u64;
         let mut report = |sent: u64, total: u64| {
@@ -629,7 +662,7 @@ async fn share_file(app: AppHandle, path: String, provider: ownclips::share::Pro
         };
         let url = ownclips::share::upload(provider, &file, &cfg, &mut report).map_err(|e| format!("{e:#}"))?;
         ownclips::share::record(&file, provider, &url).map_err(err)?;
-        ownclips::share::shared(&file).ok_or_else(|| "儲存分享紀錄失敗".to_string())
+        ownclips::share::shared(&file).ok_or_else(|| tr("儲存分享紀錄失敗", "Could not save the share record"))
     })
     .await
     .map_err(err)?
@@ -648,7 +681,7 @@ fn open_url(url: String) -> CmdResult<()> {
 #[tauri::command]
 async fn cut_range(app: AppHandle, video: String, start: f64, end: f64) -> CmdResult<String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let path = clip::cut_range(Path::new(&video), start, end, "精選").map_err(|e| format!("{e:#}"))?;
+        let path = clip::cut_range(Path::new(&video), start, end, if english() { "Highlight" } else { "精選" }).map_err(|e| format!("{e:#}"))?;
         let _ = app.emit("clips-changed", ());
         Ok(path.to_string_lossy().into_owned())
     })
@@ -824,11 +857,11 @@ fn recording(app: &AppHandle) -> bool {
 /// starts the new version. Never while recording.
 #[tauri::command]
 async fn install_update(app: AppHandle) -> CmdResult<()> {
-    const BUSY: &str = "錄影中不能更新,錄影結束後再試";
+    let busy = || tr("錄影中不能更新,錄影結束後再試", "Cannot update while recording; try again once it ends");
     if recording(&app) {
-        return Err(BUSY.into());
+        return Err(busy());
     }
-    let update = app.updater().map_err(err)?.check().await.map_err(err)?.ok_or("已經是最新版本")?;
+    let update = app.updater().map_err(err)?.check().await.map_err(err)?.ok_or_else(|| tr("已經是最新版本", "You are up to date"))?;
     let mut received = 0u64;
     let bytes = update
         .download(
@@ -844,7 +877,7 @@ async fn install_update(app: AppHandle) -> CmdResult<()> {
         .map_err(err)?;
     // A match may have started during the download.
     if recording(&app) {
-        return Err(BUSY.into());
+        return Err(busy());
     }
     stop_background(&app);
     update.install(bytes).map_err(err)
@@ -866,8 +899,8 @@ async fn grab_game_frame() -> CmdResult<GameFrame> {
     tauri::async_runtime::spawn_blocking(|| {
         let window = ownclips::capture::find_valorant_window().map_err(err)?;
         let frame = ownclips::capture::grab_frame(window, Duration::from_secs(3))
-            .map_err(|_| "沒有擷取到遊戲畫面,請確認 Valorant 視窗沒有被最小化")?;
-        let rgb = frame.to_rgb().ok_or("擷取畫面資料大小不一致")?;
+            .map_err(|_| tr("沒有擷取到遊戲畫面,請確認 Valorant 視窗沒有被最小化", "Could not capture the game screen; make sure the Valorant window is not minimized"))?;
+        let rgb = frame.to_rgb().ok_or_else(|| tr("擷取畫面資料大小不一致", "The captured frame has an inconsistent size"))?;
         Ok(GameFrame {
             image: jpeg_data_url(&rgb, 88)?,
             width: frame.width,

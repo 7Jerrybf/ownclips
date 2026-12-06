@@ -176,3 +176,31 @@ export const IconShare = (p: P) => (
     <path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
   </Svg>
 );
+
+// Window controls: thinner strokes on a 10px grid, like the system's own.
+const Ctl = ({ children }: { children: ReactNode }) => (
+  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1">
+    {children}
+  </svg>
+);
+export const IconWinMin = () => (
+  <Ctl>
+    <path d="M0 5.5h10" />
+  </Ctl>
+);
+export const IconWinMax = () => (
+  <Ctl>
+    <rect x="0.5" y="0.5" width="9" height="9" rx="1.5" />
+  </Ctl>
+);
+export const IconWinRestore = () => (
+  <Ctl>
+    <rect x="0.5" y="2.5" width="7" height="7" rx="1.5" />
+    <path d="M2.5 2.5v-1a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1h-1" />
+  </Ctl>
+);
+export const IconWinClose = () => (
+  <Ctl>
+    <path d="M0.5 0.5l9 9M9.5 0.5l-9 9" />
+  </Ctl>
+);

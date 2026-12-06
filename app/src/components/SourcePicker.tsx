@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { MonitorInfo, RecordTarget, WindowInfo } from "../api";
 import { api } from "../api";
 import { IconX } from "./Icons";
+import { t } from "../i18n";
 
 export function SourcePicker({
   onPick,
@@ -61,26 +62,26 @@ export function SourcePicker({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal window-picker" onClick={(e) => e.stopPropagation()}>
         <div className="modal-bar">
-          <b>錄影來源</b>
-          <button className="btn sm ghost icon-btn" style={{ marginLeft: "auto" }} title="取消" onClick={onClose}>
+          <b>{t("source.title")}</b>
+          <button className="btn sm ghost icon-btn" style={{ marginLeft: "auto" }} title={t("common.cancel")} onClick={onClose}>
             <IconX size={15} />
           </button>
         </div>
         <div className="picker-scroll">
           {monitors.length > 0 && (
             <>
-              <div className="picker-group">螢幕</div>
+              <div className="picker-group">{t("source.screens")}</div>
               <div className="window-list">
                 {monitors.map((m) =>
-                  item({ kind: "monitor", id: m.hmonitor }, `螢幕 ${m.index}`, [m.name, `${m.width} × ${m.height}`].filter(Boolean).join(" · ")),
+                  item({ kind: "monitor", id: m.hmonitor }, t("source.screen", { n: m.index }), [m.name, `${m.width} × ${m.height}`].filter(Boolean).join(" · ")),
                 )}
               </div>
             </>
           )}
-          <div className="picker-group">視窗</div>
+          <div className="picker-group">{t("source.windows")}</div>
           <div className="window-list">
             {windows?.map((w) => item({ kind: "window", id: w.hwnd }, w.title, w.process))}
-            {windows?.length === 0 && <div className="window-hint">無視窗</div>}
+            {windows?.length === 0 && <div className="window-hint">{t("source.noWindows")}</div>}
           </div>
         </div>
       </div>

@@ -8,6 +8,7 @@ import { DayGroups, RangeFilter } from "./DayGroups";
 import { IconClips, IconFolder, IconTrash } from "./Icons";
 import { Check, SelectBar, useSelection } from "./Selection";
 import { VideoThumb } from "./VideoThumb";
+import { t } from "../i18n";
 
 /** What a clip shows as its title: the map it came from, or its file name. */
 export const clipTitle = (c: ClipSummary) => c.info?.map ?? c.name;
@@ -28,6 +29,8 @@ export function HighlightsView({
 }) {
   const [range, setRange] = useState<DateRange>("all");
   const [hovered, setHovered] = useState<string | null>(null);
+  /** Each clip's own length (seconds), learned from its video as the cards load. */
+  const [durations, setDurations] = useState<Record<string, number>>({});
   const [confirm, setConfirm] = useState<string | null>(null);
   const sel = useSelection();
   const [confirmBulk, setConfirmBulk] = useState(false);
@@ -53,7 +56,7 @@ export function HighlightsView({
     setConfirm(null);
     try {
       await api.deleteClips([c.path]);
-      notify("已移到回收筒", "success");
+      notify(t("common.trashed"), "success");
     } catch (e) {
       notify(String(e), "error");
     }
@@ -63,7 +66,7 @@ export function HighlightsView({
     setDeleting(true);
     try {
       const n = await api.deleteClips(paths(selected));
-      notify(`已移到回收筒 · ${n} 個`, "success");
+      notify(t("common.trashedCount", { count: t("common.unitClips", { n }) }), "success");
       clear();
     } catch (e) {
       notify(String(e), "error");
@@ -85,14 +88,15 @@ export function HighlightsView({
     <div className={`page ${selecting ? "selecting" : ""}`}>
       <div className="page-head">
         <div>
-          <h1 className="page-title">精華</h1>
+          <h1 className="page-title">{t("nav.highlights")}</h1>
           <div className="page-sub num">
-            {clips.length} 個{clips.length > 0 && ` · ${size(total)}`}
+            {t("common.unitClips", { n: clips.length })}
+            {clips.length > 0 && ` · ${size(total)}`}
           </div>
         </div>
         {clips.length > 0 && (
           <div className="page-actions">
-            <button className="btn ghost icon-btn" title="開啟資料夾" onClick={() => api.openPath(folderOf(clips[0].path))}>
+            <button className="btn ghost icon-btn" title={t("common.openFolder")} onClick={() => api.openPath(folderOf(clips[0].path))}>
               <IconFolder size={16} />
             </button>
           </div>
@@ -108,15 +112,15 @@ export function HighlightsView({
       {shown.length === 0 ? (
         <div className="empty">
           <IconClips size={34} />
-          <h3>{clips.length === 0 ? "尚無片段" : "無片段"}</h3>
-          {clips.length === 0 && <div>錄影 → 設定起點、終點 → ✂ 匯出</div>}
+          <h3>{clips.length === 0 ? t("highlights.empty") : t("highlights.none")}</h3>
+          {clips.length === 0 && <div>{t("highlights.emptyHint")}</div>}
         </div>
       ) : (
         <DayGroups
           items={shown}
           startedAt={(c) => stampOf(c.modified_ms)}
-          summary={(day) => `${day.length} 個`}
-          headStart={(day) => <Check state={sel.state(paths(day))} onClick={() => pick(paths(day))} title="選取整天" />}
+          summary={(day) => t("common.unitClips", { n: day.length })}
+          headStart={(day) => <Check state={sel.state(paths(day))} onClick={() => pick(paths(day))} title={t("common.selectDay")} />}
         >
           {(c) => {
             const isPicked = sel.picked.has(c.path);
@@ -129,7 +133,12 @@ export function HighlightsView({
                 onMouseLeave={() => setHovered(null)}
               >
                 <div className="thumb">
-                  <VideoThumb path={c.path} at={0.5} hovered={hovered === c.path} />
+                  <VideoThumb
+                    path={c.path}
+                    at={0.5}
+                    hovered={hovered === c.path}
+                    onDuration={(d) => setDurations((m) => (m[c.path] === d ? m : { ...m, [c.path]: d }))}
+                  />
                   <div className="shade" />
                   <div className="badge-tr card-check">
                     <Check state={isPicked ? "all" : "none"} onClick={() => pick([c.path], !isPicked)} />
@@ -141,7 +150,7 @@ export function HighlightsView({
                 <div className="card-body">
                   <div className="card-row">
                     <span className="card-meta num">
-                      {[c.info?.mode, c.at !== null ? clock(c.at) : null].filter(Boolean).join(" · ")}
+                      {[c.info?.mode, durations[c.path] !== undefined ? clock(durations[c.path]) : null].filter(Boolean).join(" · ")}
                     </span>
                     <span className="card-meta" style={{ marginLeft: "auto" }}>
                       {timeOf(stampOf(c.modified_ms))}
@@ -153,20 +162,20 @@ export function HighlightsView({
                       {confirm === c.path && !selecting ? (
                         <>
                           <button className="btn sm danger" onClick={() => remove(c)}>
-                            刪除
+                            {t("common.delete")}
                           </button>
                           <button className="btn sm ghost" onClick={() => setConfirm(null)}>
-                            取消
+                            {t("common.cancel")}
                           </button>
                         </>
                       ) : (
                         <>
-                          <button className="btn sm ghost" title="在檔案總管顯示" onClick={() => api.reveal(c.path)}>
+                          <button className="btn sm ghost" title={t("common.reveal")} onClick={() => api.reveal(c.path)}>
                             <IconFolder size={15} />
                           </button>
                           <button
                             className="btn sm ghost"
-                            title={selecting ? "刪除已選" : "刪除"}
+                            title={selecting ? t("matches.deleteSelected") : t("common.delete")}
                             onClick={() => askDelete(c)}
                           >
                             <IconTrash size={15} />

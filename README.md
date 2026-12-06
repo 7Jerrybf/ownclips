@@ -1,114 +1,142 @@
+<p align="center"><img src="docs/banner.jpg" alt="OwnClips" width="720"></p>
+
 # OwnClips
 
-打遊戲時自動幫你錄影、標出精彩時刻的工具。所有影片都留在你自己的電腦上，不上傳雲端，也不用另外裝 OBS。
+**English** · [繁體中文](README.zh-TW.md)
 
-## 它能做什麼
+Records your games automatically and marks the highlights. Your videos stay on your own PC, and you don't need OBS. When you want to show a clip to someone, you can turn it into a link in one click.
 
-- **自動錄影**：遊戲一開始就自動錄，結束自動停，你什麼都不用按。
-- **標出擊殺**：Valorant 和英雄聯盟會自動找出你的擊殺、死亡和助攻，標在時間軸上，點一下就跳到那一刻。
-- **精華片段**：每次擊殺自動變成一段精華，連殺會合併。想留下來的可以剪成獨立的影片檔。
-- **錄任何東西**：按一個鍵就能錄任何視窗或整個螢幕。
-- **內建播放器**：直接在 OwnClips 裡看錄影、看精華、剪片段。
+## What it does
 
-## 支援哪些遊戲
+- **Automatic recording**: starts when a game starts and stops when it ends. You don't press anything.
+- **Kill markers**: for Valorant and League of Legends, OwnClips finds your kills, deaths and assists and puts them on the timeline. Click one to jump to that moment.
+- **Highlights**: every kill becomes a highlight, and multi-kills are merged. Cut the ones you like into their own video files.
+- **Record anything**: one key records any window or your whole screen.
+- **Built-in player**: watch recordings, watch highlights and cut clips right inside OwnClips.
+- **Share as a link**: upload a recording or clip to your own Google Drive or OneDrive, or to Litterbox / catbox.moe, and copy the link.
+- **English and 繁體中文** interface.
 
-| 遊戲 | 怎麼錄 | 擊殺標記 |
+## Supported games
+
+| Game | How it records | Kill markers |
 |---|---|---|
-| Valorant | 每場對局錄成一支影片 | 有 |
-| 英雄聯盟 | 每場對局錄成一支影片 | 有 |
-| 其他遊戲 | 從開遊戲錄到關遊戲 | 沒有 |
+| Valorant | One video per match | Yes |
+| League of Legends | One video per match | Yes |
+| Any other game | From launching the game to closing it | No |
 
-Valorant 的靶場、新手教學，以及英雄聯盟的練習工具、新手教學、觀戰和重播不會錄。
+The Valorant range and tutorial, and League's practice tool, tutorial, spectating and replays, are not recorded.
 
-## 安裝
+## Install
 
-你需要一台 Windows 10 或 Windows 11 的電腦，其他東西都包在安裝檔裡。
+You need a Windows 10 or Windows 11 PC. Everything else is in the installer.
 
-1. 到[下載頁面](https://github.com/7Jerrybf/ownclips/releases/tag/setup)下載 `OwnClips_x.x.x_x64-setup.exe`。
-2. 雙擊執行。如果跳出藍色的「**Windows 已保護您的電腦**」，點「**其他資訊**」→「**仍要執行**」。這是因為程式是個人製作、沒有買微軟的簽章，不代表有病毒。
-3. 一路按「**Next**」→「**Install**」→「**Finish**」。中途問「是否允許此 App 變更您的裝置？」，按「**是**」。
+1. Download `OwnClips_x.x.x_x64-setup.exe` from the [releases page](https://github.com/7Jerrybf/ownclips/releases/tag/setup).
+2. Double-click it. If a blue **"Windows protected your PC"** window appears, click **More info** → **Run anyway**. This happens because the app is made by an individual and isn't signed with a paid Microsoft certificate. It doesn't mean there is a virus.
+3. Click **Next** → **Install** → **Finish**. If Windows asks whether to allow the app to make changes, click **Yes**.
 
-裝好後按 Windows 鍵，搜尋「**OwnClips**」打開。
+Then press the Windows key, search for **OwnClips** and open it.
 
-## 開始使用
+## Getting started
 
-1. **讓 OwnClips 開著**。左下角顯示「**自動錄影待命**」就是準備好了。
-2. **去打遊戲**。開始錄的時候，左下角會變成紅色的「錄影中」。
-3. **打完回來看**。等十幾秒處理完，這場就會出現在「**對局**」分頁。
+The bar on the left has three icons: **Recordings**, **Highlights** and **Settings**. Hover over an icon to see its name. At the bottom are the record button and a status dot.
 
-按右上角的 ✕ 只會把 OwnClips 縮到右下角的系統匣，它還在背景待命。想完全關掉，在系統匣圖示上按右鍵 →「結束 OwnClips」。
+1. **Keep OwnClips open.** A green dot at the bottom left means auto-recording is ready.
+2. **Go play.** When recording starts, the bottom left shows a pulsing red dot and a timer.
+3. **Come back and watch.** After ten seconds or so of processing, the match appears under **Recordings**.
 
-想要開機就自動啟動，到「設定 → 背景執行」打開「**開機自動啟動**」。
+Clicking ✕ in the top right only minimizes OwnClips to the system tray at the bottom right, and it keeps waiting in the background. To quit completely, right-click the tray icon → **Quit OwnClips**.
 
-## 看錄影和精華
+To start OwnClips with Windows, turn on **Start with Windows** in Settings → Background.
 
-點「**對局**」分頁裡的任何一場：
+## Watching recordings and highlights
 
-- **時間軸**上綠色是擊殺、紅色是死亡、黃色是助攻，點一下就跳過去。
-- **精華區間**清單列出每一段擊殺，點一下就播那段，按「**匯出**」存成影片檔。
-- **自己剪一段**：拖時間軸上兩個金色把手設定開頭和結尾，再按剪刀。
+Click any recording under **Recordings**:
 
-剪出來的片段都在「**精華**」分頁，可以在那裡播放或刪除。
+- On the **timeline**, green marks are kills, red are deaths and yellow are assists. Click one to jump to it.
+- The **highlight ranges** list shows every kill range. Click one to play it, and press **Export** to save it as a video file.
+- **Cut your own**: drag the two gold handles on the timeline to set the start and end, then press the scissors.
 
-## 錄其他遊戲
+After you export a clip, OwnClips opens it straight away. All your clips are under **Highlights**, where you can play, share or delete them.
 
-Valorant 和英雄聯盟以外的遊戲，OwnClips 也會自動錄：
+## Share a clip as a link
 
-- 遊戲視窗在最前面超過 5 秒就開始錄。
-- 關掉遊戲，或切到別的視窗超過 3 分鐘，就停止。
-- 不想錄這次，按左下角的停止鈕，這次開的遊戲就不會再自動錄。
+Open a recording or a clip and press **Share**. Pick where to upload:
 
-OwnClips 認得裝在 Steam、Epic、Xbox、GOG、Ubisoft、EA 裡的遊戲，以及用全螢幕執行的遊戲。如果認錯了：
+| Where | Sign-in | How long it stays | Max size |
+|---|---|---|---|
+| **Google Drive** | Your Google account | As long as you keep it | Your Drive space |
+| **OneDrive** | Your Microsoft account | As long as you keep it | Your OneDrive space |
+| **Litterbox** | None | Deleted after 72 hours | 1 GB |
+| **catbox.moe** | None | Kept permanently | 200 MB |
 
-- **遊戲沒被錄到**：先開著遊戲，到「設定 → 遊戲偵測 → 指定程式」按「新增…」，選那個遊戲，設成「**錄**」。
-- **不是遊戲卻被錄了**：同一個地方新增那個程式，設成「**不錄**」。
-- **完全不想自動錄其他遊戲**：把「自動錄其他遊戲」關掉。
+- The first time you use Google Drive or OneDrive, your browser opens to sign in. After that it just works. The video goes into your own cloud, and the link lets anyone who has it watch. You can unlink an account any time in Settings → Sharing.
+- Litterbox and catbox.moe are public and anonymous: anyone with the link can watch, and nobody is signed in. Don't upload anything private there.
+- When the upload finishes, the link is copied for you. A **Copy link** button appears next to **Share** so you can copy it again whenever you like. Uploading the same video again replaces the old link.
+- Drive and OneDrive links open a web player; they don't play inline when pasted into Discord. Litterbox and catbox.moe links are the video file itself.
 
-## 手動錄影
+## Recording other games
 
-想錄任何視窗或整個螢幕：
+OwnClips also records games other than Valorant and League automatically:
 
-- 按左下角的「**錄影**」鍵，選一個螢幕或視窗就開始，再按一次停止。
-- 或直接按快捷鍵 **Ctrl+Alt+F9**，會錄目前最前面的視窗，在全螢幕遊戲裡也能按，再按一次停止。快捷鍵可以在「設定 → 錄影快捷鍵」更改。
+- It starts when a game window has been in front for more than 5 seconds.
+- It stops when you close the game, or switch to something else for more than 3 minutes.
+- To skip this one, press the stop button at the bottom left. That game won't auto-record again this time.
 
-## 常用設定
+OwnClips recognizes games installed through Steam, Epic, Xbox, GOG, Ubisoft and EA, and games running full screen. If it gets one wrong:
 
-都在「**設定**」分頁，改了會自動儲存。
+- **A game isn't recorded**: with the game open, go to Settings → Game detection → Programs, press **Add…**, pick the game and set it to **Record**.
+- **A program that isn't a game is recorded**: add it in the same place and set it to **Skip**.
+- **You don't want other games recorded at all**: turn off **Record other games automatically**.
 
-- **聲音**：選「遊戲」只錄遊戲的聲音；選「系統」會把 Discord 語音、音樂等電腦所有聲音都錄進去。
-- **麥克風**：打開就會把你講話的聲音一起錄進去。
-- **解析度、FPS、畫質**：調低可以讓檔案變小。
-- **位置**：錄影存在哪個資料夾，預設是「影片」裡的「OwnClips」。
-- **容量上限**：打開後，錄影超過設定的大小時會自動刪掉最舊的。
-- **擊殺前／擊殺後**：每段精華要包含擊殺前後幾秒。
+## Recording by hand
 
-## 常見問題
+To record any window or your whole screen:
 
-**錄影會佔多少空間？**
-大約每小時 9 GB。一場 Valorant 競技約 5 GB。可以到設定打開「容量上限」讓它自動清掉最舊的錄影；想永久留下的對局，在「對局」分頁把滑鼠移到那一場上，按「保留」圖示，就不會被自動刪除。
+- Press the **record** button at the bottom left, pick a screen or window, and it starts. Press it again to stop.
+- Or press the shortcut **Ctrl+Alt+F9**. It records the window in front, even in a full-screen game, and pressing it again stops. You can change the shortcut in Settings → Recording shortcut.
 
-**Valorant 沒有偵測到我的擊殺？**
-預設位置是照 16:9 螢幕和預設遊戲介面設定的。如果你的螢幕比例不同或改過介面，要自己框一次：
+## Common settings
 
-1. 打開 Valorant，進到大廳。
-2. OwnClips「設定 → 偵測」按「**擷取遊戲畫面**」。
-3. 在截圖上用滑鼠框住右上角顯示擊殺訊息的地方，高度大約能放 5～6 行。
-4. 按「**儲存區域**」。
+All under **Settings**, and saved automatically.
 
-英雄聯盟不需要這個設定。
+- **Audio**: **Game** records only the game's sound. **System** records everything the PC plays, including Discord voice and music.
+- **Microphone**: turn it on to record your own voice too.
+- **Resolution, FPS, quality**: lower them to make files smaller.
+- **Location**: the folder recordings go to. By default it's **Videos\OwnClips**.
+- **Storage limit**: when on, the oldest recordings are deleted automatically once the folder passes the size you set.
+- **Before a kill / After a kill**: how many seconds each highlight keeps around a kill.
+- **Language**: switch between 繁體中文 and English.
 
-**會不會被反作弊封號？**
-OwnClips 不修改遊戲，也不讀取遊戲記憶體。它只是像 OBS 一樣錄下畫面和聲音，再用遊戲自己提供的資訊判斷對局開始和結束。
+## FAQ
 
-**對局打到一半才打開 OwnClips？**
-Valorant 和英雄聯盟會馬上開始錄剩下的部分。
+**How much space do recordings take?**
+About 9 GB per hour, and about 5 GB for a ranked Valorant match. Turn on **Storage limit** in Settings to clear the oldest recordings automatically. To keep a match for good, hover over it under **Recordings** and press the **Keep** icon; kept matches are never deleted automatically.
 
-**怎麼更新？**
-有新版本時左下角會出現「**有新版本**」，按「**更新並重新開啟**」就好，錄影和設定都會保留。錄影中不能更新，打完再按。
+**Valorant kills aren't detected.**
+The default area assumes a 16:9 screen and the default in-game HUD. If your screen is a different shape or you changed the HUD, draw the area once:
 
-**怎麼解除安裝？**
-Windows「設定 → 應用程式 → 已安裝的應用程式」找到 OwnClips，按「⋯ → 解除安裝」。錄影不會被刪掉，要清空的話自己刪除「影片\OwnClips」資料夾。
+1. Open Valorant and get to the lobby.
+2. In OwnClips, go to Settings → Detection and press **Capture game screen**.
+3. Drag a box around the kill feed at the top right, tall enough for about 5–6 rows.
+4. Press **Save area**.
+
+League of Legends doesn't need this.
+
+**Will I get banned by anti-cheat?**
+OwnClips doesn't modify the game or read its memory. It records the picture and sound the way OBS does, and uses information the game itself provides to tell when a match starts and ends.
+
+**I opened OwnClips in the middle of a match.**
+For Valorant and League, it starts recording the rest of the match right away.
+
+**Google Drive or OneDrive says "not set up".**
+Those two need an OAuth app registration that is built into the release. If your build doesn't have it, enter your own Client ID in Settings → Sharing; see [DEVELOPMENT.md](DEVELOPMENT.md) for how to get one. Litterbox and catbox.moe work without any setup.
+
+**How do I update?**
+When a new version is out, a blue button appears at the bottom left. Click it to update and restart; your recordings and settings are kept. You can't update while recording, so wait until you're done.
+
+**How do I uninstall?**
+Open Windows Settings → Apps → Installed apps, find OwnClips and choose **⋯ → Uninstall**. Your recordings aren't deleted; to clear them, delete the **Videos\OwnClips** folder yourself.
 
 ---
 
-想自己編譯或了解運作原理，請看 [DEVELOPMENT.md](DEVELOPMENT.md)。
+To build it yourself or learn how it works, see [DEVELOPMENT.md](DEVELOPMENT.md) (in Traditional Chinese).

@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
 import type { Toast, UpdateInfo } from "../api";
 import { api } from "../api";
+import { t } from "../i18n";
 
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
@@ -28,10 +29,10 @@ export function useUpdates(notify: (message: string, kind?: Toast["kind"]) => vo
       try {
         const u = await api.checkUpdate();
         setAvailable(u);
-        if (manual && !u) notify("已經是最新版本", "success");
+        if (manual && !u) notify(t("update.latest"), "success");
       } catch (e) {
         // Offline or GitHub unreachable: only worth saying when asked.
-        if (manual) notify(`檢查更新失敗: ${e}`, "error");
+        if (manual) notify(t("update.failed", { e: String(e) }), "error");
       }
     },
     [notify],
@@ -65,19 +66,21 @@ export function useUpdates(notify: (message: string, kind?: Toast["kind"]) => vo
 export function UpdateCard({ updates, recording }: { updates: Updates; recording: boolean }) {
   const { available, installing, install } = updates;
   if (!available) return null;
+  const label =
+    installing !== null
+      ? t("update.downloading", { p: Math.round(installing * 100) })
+      : recording
+        ? t("update.afterRecording")
+        : t("update.install");
   return (
-    <div className="status-card update-card">
-      <div className="status-head">
-        <span className="dot update" /> 有新版本 {available.version}
-      </div>
-      {available.notes && <div className="status-sub">{available.notes}</div>}
-      <button className="btn sm primary" disabled={recording || installing !== null} onClick={install}>
-        {installing !== null
-          ? `下載中… ${Math.round(installing * 100)}%`
-          : recording
-            ? "錄影結束後可以更新"
-            : "更新並重新開啟"}
-      </button>
-    </div>
+    <button
+      className="update-btn"
+      disabled={recording || installing !== null}
+      onClick={install}
+      title={`${t("update.available", { v: available.version })}\n${label}`}
+    >
+      <span className="dot update" />
+      <span className="num">{installing !== null ? `${Math.round(installing * 100)}%` : available.version}</span>
+    </button>
   );
 }

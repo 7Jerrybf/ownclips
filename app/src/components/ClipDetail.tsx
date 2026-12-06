@@ -8,6 +8,7 @@ import { IconBack, IconFolder, IconMatches, IconTrash } from "./Icons";
 import { Player } from "./Player";
 import { ShareButton } from "./ShareButton";
 import { Timeline } from "./Timeline";
+import { t } from "../i18n";
 
 export function ClipDetail({
   clip,
@@ -40,7 +41,7 @@ export function ClipDetail({
   async function remove() {
     try {
       await api.deleteClips([clip.path]);
-      notify("已移到資源回收筒", "success");
+      notify(t("common.trashed"), "success");
       onBack();
     } catch (e) {
       notify(String(e), "error");
@@ -58,7 +59,7 @@ export function ClipDetail({
   return (
     <div className="page">
       <button className="btn ghost back" onClick={onBack}>
-        <IconBack size={16} /> 返回
+        <IconBack size={16} /> {t("common.back")}
       </button>
       <div className="page-head">
         <div>
@@ -71,32 +72,32 @@ export function ClipDetail({
             )}
           </h1>
           <div className="page-sub num">
-            {shortDate(stampOf(clip.modified_ms))} 匯出
-            {at !== null && ` · 錄影 ${clock(at)} 起`} · {clock(duration)} · {size(clip.size)}
+            {t("clip.exportedAt", { date: shortDate(stampOf(clip.modified_ms)) })}
+            {at !== null && ` · ${t("clip.from", { t: clock(at) })}`} · {clock(duration)} · {size(clip.size)}
           </div>
         </div>
         <div className="page-actions">
           {onOpenMatch && at !== null && (
-            <button className="btn" onClick={() => onOpenMatch([at, at + duration])} title="打開這個片段來源的整段錄影">
-              <IconMatches size={16} /> 原始錄影
+            <button className="btn" onClick={() => onOpenMatch([at, at + duration])} title={t("clip.sourceTip")}>
+              <IconMatches size={16} /> {t("clip.source")}
             </button>
           )}
           <ShareButton path={clip.path} notify={notify} />
           <button className="btn" onClick={() => api.reveal(clip.path)}>
-            <IconFolder size={16} /> 在資料夾中顯示
+            <IconFolder size={16} /> {t("clip.reveal")}
           </button>
           {confirm ? (
             <>
               <button className="btn danger" onClick={remove}>
-                確定刪除
+                {t("common.confirmDelete")}
               </button>
               <button className="btn ghost" onClick={() => setConfirm(false)}>
-                取消
+                {t("common.cancel")}
               </button>
             </>
           ) : (
             <button className="btn" onClick={() => setConfirm(true)}>
-              <IconTrash size={16} /> 刪除
+              <IconTrash size={16} /> {t("common.delete")}
             </button>
           )}
         </div>

@@ -2,6 +2,7 @@
 // a checkbox on each card, and a floating bar once anything is picked.
 import { useState } from "react";
 import { IconCheck, IconTrash, IconX } from "./Icons";
+import { t } from "../i18n";
 
 export type CheckState = "all" | "some" | "none";
 
@@ -90,7 +91,7 @@ export function SelectBar({
   if (count === 0) return null;
   return (
     <div className="select-float">
-      <Check state={allState} onClick={onAll} label="全選" />
+      <Check state={allState} onClick={onAll} label={t("sel.all")} />
       <span className="num">
         <b>{count}</b>
         {detail && <span className="card-meta"> · {detail}</span>}
@@ -99,18 +100,18 @@ export function SelectBar({
         <>
           {warning && <span className="warn">{warning}</span>}
           <button className="btn sm danger" disabled={busy} onClick={onConfirm}>
-            <IconTrash size={15} /> {busy ? "…" : `刪除 ${count}`}
+            <IconTrash size={15} /> {busy ? "…" : t("sel.delete", { n: count })}
           </button>
           <button className="btn sm ghost" disabled={busy} onClick={onCancel}>
-            取消
+            {t("common.cancel")}
           </button>
         </>
       ) : (
         <button className="btn sm danger" onClick={onDelete}>
-          <IconTrash size={15} /> 刪除
+          <IconTrash size={15} /> {t("common.delete")}
         </button>
       )}
-      <button className="btn sm ghost icon-btn" title="取消選取" onClick={onClear}>
+      <button className="btn sm ghost icon-btn" title={t("sel.clear")} onClick={onClear}>
         <IconX size={15} />
       </button>
     </div>

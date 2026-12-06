@@ -3,6 +3,7 @@
 // scrolls into view. Hovering plays from `at` (up to `end`, if given).
 import { useEffect, useRef, useState } from "react";
 import { fileUrl } from "../api";
+import { t } from "../i18n";
 
 export function VideoThumb({
   path,
@@ -10,12 +11,15 @@ export function VideoThumb({
   end,
   hovered,
   disabled,
+  onDuration,
 }: {
   path: string;
   at: number;
   end?: number;
   hovered: boolean;
   disabled?: boolean;
+  /** Called with the video's length once its metadata is loaded. */
+  onDuration?: (seconds: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -55,12 +59,16 @@ export function VideoThumb({
           preload="metadata"
           muted
           playsInline
+          onLoadedMetadata={(e) => {
+            const d = e.currentTarget.duration;
+            if (Number.isFinite(d)) onDuration?.(d);
+          }}
           onTimeUpdate={(e) => {
             if (end !== undefined && e.currentTarget.currentTime >= end) e.currentTarget.currentTime = at;
           }}
         />
       ) : (
-        <div className="placeholder">{disabled ? "錄影 / 處理中" : ""}</div>
+        <div className="placeholder">{disabled ? t("thumb.processing") : ""}</div>
       )}
     </div>
   );

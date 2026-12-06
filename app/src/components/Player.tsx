@@ -17,6 +17,7 @@ import {
   IconPrev,
   IconVolume,
 } from "./Icons";
+import { t } from "../i18n";
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 export const SKIP = 5;
@@ -198,7 +199,7 @@ export function Player({
                   v.muted = !v.muted;
                   if (!v.muted && v.volume === 0) v.volume = 1;
                 }}
-                title={muted ? "取消靜音" : "靜音"}
+                title={muted ? t("player.unmute") : t("player.mute")}
               >
                 {vol === 0 ? <IconMute size={18} /> : <IconVolume size={18} />}
               </button>
@@ -225,21 +226,21 @@ export function Player({
 
           <div className="player-transport">
             {onEvent && (
-              <button className="player-btn" onClick={() => onEvent(-1)} title="上一個事件 ( , )">
+              <button className="player-btn" onClick={() => onEvent(-1)} title={t("player.prevEvent")}>
                 <IconPrev size={18} />
               </button>
             )}
-            <button className="player-btn" onClick={() => onSkip(-SKIP)} title={`倒退 ${SKIP} 秒 (←)`}>
+            <button className="player-btn" onClick={() => onSkip(-SKIP)} title={t("player.back", { n: SKIP })}>
               <IconBack5 size={20} />
             </button>
-            <button className="player-btn play" onClick={togglePlay} title={playing ? "暫停 (Space)" : "播放 (Space)"}>
+            <button className="player-btn play" onClick={togglePlay} title={playing ? t("player.pause") : t("player.play")}>
               {playing ? <IconPause size={22} /> : <IconPlay size={22} />}
             </button>
-            <button className="player-btn" onClick={() => onSkip(SKIP)} title={`快進 ${SKIP} 秒 (→)`}>
+            <button className="player-btn" onClick={() => onSkip(SKIP)} title={t("player.forward", { n: SKIP })}>
               <IconFwd5 size={20} />
             </button>
             {onEvent && (
-              <button className="player-btn" onClick={() => onEvent(1)} title="下一個事件 ( . )">
+              <button className="player-btn" onClick={() => onEvent(1)} title={t("player.nextEvent")}>
                 <IconNext size={18} />
               </button>
             )}
@@ -252,7 +253,7 @@ export function Player({
               <button
                 className={`player-btn text ${speed !== 1 ? "on" : ""}`}
                 onClick={() => setSpeedMenu((o) => !o)}
-                title="播放速度 (Shift + < / >)"
+                title={t("player.speed")}
               >
                 {speed === 1 ? "1x" : `${speed}x`}
               </button>
@@ -277,7 +278,7 @@ export function Player({
             <button
               className="player-btn"
               onClick={toggleFullscreen}
-              title={fullscreen ? "離開全螢幕 (F)" : "全螢幕 (F)"}
+              title={fullscreen ? t("player.exitFullscreen") : t("player.fullscreen")}
             >
               {fullscreen ? <IconExitFullscreen size={18} /> : <IconFullscreen size={18} />}
             </button>

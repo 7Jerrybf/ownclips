@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { hotkeyLabel } from "../format";
+import { t } from "../i18n";
 
 const MODIFIER_CODES = /^(Control|Shift|Alt|Meta|OS)/;
 
@@ -57,16 +58,16 @@ export function HotkeyField({
   return (
     <div className="field">
       <div className="field-label">
-        <b>快捷鍵</b>
-        <span>{listening ? "Ctrl / Alt + 鍵,或 F 鍵 · Esc 取消" : "開始 / 停止錄目前視窗"}</span>
+        <b>{t("hotkey.title")}</b>
+        <span>{listening ? t("hotkey.listening") : t("hotkey.hint")}</span>
       </div>
       <div className="field-control">
         <button className={`btn ${listening ? "primary" : ""}`} onClick={() => setListening(!listening)}>
-          {listening ? "請按下按鍵…" : value ? hotkeyLabel(value) : "未設定"}
+          {listening ? t("hotkey.press") : value ? hotkeyLabel(value) : t("hotkey.unset")}
         </button>
         {value && !listening && (
           <button className="btn ghost" onClick={() => save(null)}>
-            停用
+            {t("hotkey.disable")}
           </button>
         )}
       </div>

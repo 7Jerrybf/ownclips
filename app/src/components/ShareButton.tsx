@@ -1,10 +1,12 @@
-// "分享" menu: upload a recording or clip to Google Drive, OneDrive or
-// catbox.moe and copy the link. Remembers links already made for the file.
+// "分享" menu: upload a recording or clip to Google Drive, OneDrive, Litterbox
+// or catbox.moe and copy the link. The last link stays one click away in the
+// copy button next to it; uploading again replaces it.
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import type { ShareProgress, ShareProvider, ShareRecord, ShareStatus } from "../api";
 import { api } from "../api";
-import { IconShare } from "./Icons";
+import { t } from "../i18n";
+import { IconCheck, IconShare } from "./Icons";
 
 const NAMES: Record<ShareProvider, string> = {
   google: "Google Drive",
@@ -12,6 +14,9 @@ const NAMES: Record<ShareProvider, string> = {
   catbox: "catbox.moe",
   litterbox: "Litterbox",
 };
+
+/** Litterbox deletes files after this long (see share.rs). */
+const LITTERBOX_TTL_MS = 72 * 3600 * 1000;
 
 async function copy(text: string) {
   try {
@@ -21,6 +26,8 @@ async function copy(text: string) {
     return false;
   }
 }
+
+const expired = (r: ShareRecord) => r.provider === "litterbox" && Date.now() > r.at + LITTERBOX_TTL_MS;
 
 export function ShareButton({
   path,
@@ -36,6 +43,7 @@ export function ShareButton({
   const [record, setRecord] = useState<ShareRecord | null>(null);
   const [busy, setBusy] = useState<ShareProvider | null>(null);
   const [pct, setPct] = useState<number | null>(null);
+  const [justCopied, setJustCopied] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -65,23 +73,28 @@ export function ShareButton({
     setMenu(!menu);
   }
 
+  async function copyLink(url: string) {
+    const ok = await copy(url);
+    notify(ok ? t("common.linkCopied") : t("common.copyFailed"), ok ? "success" : "error");
+    if (ok) {
+      setJustCopied(true);
+      setTimeout(() => setJustCopied(false), 1500);
+    }
+  }
+
   async function share(provider: ShareProvider) {
     setMenu(false);
     setBusy(provider);
     setPct(null);
     try {
-      if (provider === "google" || provider === "onedrive") {
-        const acct = status?.[provider];
-        if (!acct?.connected) {
-          notify(`請在瀏覽器登入 ${NAMES[provider]}…`);
-          await api.connectAccount(provider);
-          setStatus(await api.shareStatus());
-        }
+      if ((provider === "google" || provider === "onedrive") && !status?.[provider].connected) {
+        notify(t("share.login", { name: NAMES[provider] }));
+        await api.connectAccount(provider);
+        setStatus(await api.shareStatus());
       }
-      const rec = await api.shareFile(path, provider);
+      const rec = await api.shareFile(path, provider); // replaces any earlier link
       setRecord(rec);
-      const copied = await copy(rec.url);
-      notify(copied ? "分享連結已複製" : "上傳完成", "success");
+      notify((await copy(rec.url)) ? t("share.copied") : t("share.done"), "success");
     } catch (e) {
       notify(String(e), "error");
     } finally {
@@ -91,31 +104,40 @@ export function ShareButton({
   }
 
   const label = busy
-    ? `上傳到 ${NAMES[busy]}… ${pct === null ? "" : `${Math.round(pct * 100)}%`}`
-    : "分享";
+    ? `${t("share.uploading", { name: NAMES[busy] })} ${pct === null ? "" : `${Math.round(pct * 100)}%`}`
+    : t("share.button");
+  const gone = record !== null && expired(record);
 
   return (
     <div className="share" ref={root}>
       <button className="btn" disabled={disabled || busy !== null} onClick={toggle}>
         <IconShare size={16} /> {label}
       </button>
+      {record && busy === null && (
+        <button
+          className="btn"
+          disabled={gone}
+          title={gone ? t("share.expired") : t("share.copyLinkTip", { name: NAMES[record.provider] })}
+          onClick={() => copyLink(record.url)}
+        >
+          {justCopied ? <IconCheck size={16} /> : <IconShare size={16} />} {t("share.copyLink")}
+        </button>
+      )}
       {menu && (
         <div className="share-menu">
           {record && (
             <div className="share-last">
-              <span>上次分享({NAMES[record.provider]})</span>
+              <span>{t("share.last", { name: NAMES[record.provider] })}</span>
               <div className="share-link">
                 <input readOnly value={record.url} onFocus={(e) => e.currentTarget.select()} />
-                <button
-                  className="btn sm"
-                  onClick={async () => notify((await copy(record.url)) ? "連結已複製" : "複製失敗", "success")}
-                >
-                  複製
+                <button className="btn sm" onClick={() => copyLink(record.url)}>
+                  {t("common.copy")}
                 </button>
                 <button className="btn sm" onClick={() => api.openUrl(record.url).catch((e) => notify(String(e), "error"))}>
-                  開啟
+                  {t("common.open")}
                 </button>
               </div>
+              {gone && <div className="share-warn">{t("share.expired")}</div>}
             </div>
           )}
           {(["google", "onedrive"] as const).map((p) => (
@@ -125,20 +147,20 @@ export function ShareButton({
                 {!status
                   ? "…"
                   : !status[p].configured
-                    ? "尚未設定 · 到設定 → 分享"
+                    ? t("share.needsSetup")
                     : status[p].connected
-                      ? "上傳到你自己的雲端,知道連結的人可看"
-                      : "第一次需要登入"}
+                      ? t("share.cloud")
+                      : t("share.firstTime")}
               </span>
             </button>
           ))}
           <button className="share-item" onClick={() => share("litterbox")}>
             <b>{NAMES.litterbox}</b>
-            <span>免登入,公開匿名,72 小時後自動刪除,單檔 ≤ 1 GB</span>
+            <span>{t("share.litterbox")}</span>
           </button>
           <button className="share-item" onClick={() => share("catbox")}>
             <b>{NAMES.catbox}</b>
-            <span>免登入,公開匿名,永久保存,單檔 ≤ 200 MB</span>
+            <span>{t("share.catbox")}</span>
           </button>
         </div>
       )}

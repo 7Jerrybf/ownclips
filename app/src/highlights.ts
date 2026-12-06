@@ -2,6 +2,7 @@
 // (nothing is cut to disk): each kill keeps `pre` seconds before and `post`
 // after, and kills whose ranges overlap merge into one multi-kill range.
 import type { MatchSummary } from "./api";
+import { t } from "./i18n";
 
 export interface Highlight {
   match: MatchSummary;
@@ -33,4 +34,4 @@ export function highlights(match: MatchSummary, pre: number, post: number): High
   return out;
 }
 
-export const killLabel = (n: number) => (n >= 5 ? "ACE" : `${n} 殺`);
+export const killLabel = (n: number) => (n >= 5 ? "ACE" : n === 1 ? t("highlights.kill") : t("highlights.kills", { n }));

@@ -58,6 +58,8 @@ pub struct Config {
     pub google_client_id: String,
     pub google_client_secret: String,
     pub onedrive_client_id: String,
+    /// Interface language: "zh_TW", "en", or empty to follow the system.
+    pub language: String,
 }
 
 /// The user's word on whether a program is a game to record.
@@ -96,6 +98,7 @@ impl Default for Config {
             google_client_id: String::new(),
             google_client_secret: String::new(),
             onedrive_client_id: String::new(),
+            language: String::new(),
         }
     }
 }

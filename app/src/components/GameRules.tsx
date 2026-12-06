@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { GameRule, WindowInfo } from "../api";
 import { api } from "../api";
 import { IconX } from "./Icons";
+import { t } from "../i18n";
 
 export function GameRules({
   rules,
@@ -30,15 +31,15 @@ export function GameRules({
           <div className="field-control">
             <div className="segmented">
               <button className={r.record ? "on" : ""} onClick={() => setRecord(r.exe, true)}>
-                錄
+                {t("rules.record")}
               </button>
               <button className={r.record ? "" : "on"} onClick={() => setRecord(r.exe, false)}>
-                不錄
+                {t("rules.skip")}
               </button>
             </div>
             <button
               className="btn ghost icon-btn"
-              title="移除(交給自動偵測)"
+              title={t("rules.remove")}
               onClick={() => onChange(rules.filter((x) => x !== r))}
             >
               <IconX size={15} />
@@ -48,11 +49,11 @@ export function GameRules({
       ))}
       <div className="field">
         <div className="field-label">
-          <b>指定程式</b>
-          <span>沒被偵測到的遊戲設為「錄」,誤判的程式設為「不錄」</span>
+          <b>{t("rules.title")}</b>
+          <span>{t("rules.hint")}</span>
         </div>
         <button className="btn" onClick={() => setPicking(true)}>
-          新增…
+          {t("rules.add")}
         </button>
       </div>
       {picking && (
@@ -110,8 +111,8 @@ function ProgramPicker({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal window-picker" onClick={(e) => e.stopPropagation()}>
         <div className="modal-bar">
-          <b>選擇執行中的程式</b>
-          <button className="btn sm ghost icon-btn" style={{ marginLeft: "auto" }} title="取消" onClick={onClose}>
+          <b>{t("rules.pick")}</b>
+          <button className="btn sm ghost icon-btn" style={{ marginLeft: "auto" }} title={t("common.cancel")} onClick={onClose}>
             <IconX size={15} />
           </button>
         </div>
@@ -122,7 +123,7 @@ function ProgramPicker({
               <span className="window-process">{w.process}</span>
             </button>
           ))}
-          {windows?.length === 0 && <div className="window-hint">先開啟遊戲,再回來新增</div>}
+          {windows?.length === 0 && <div className="window-hint">{t("rules.openGame")}</div>}
         </div>
       </div>
     </div>

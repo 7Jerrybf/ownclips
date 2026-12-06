@@ -1,20 +1,16 @@
 // Cards grouped under a heading per day, and the date range filter above them.
 import type { ReactNode } from "react";
 import { type DateRange, dayLabel, groupByDay } from "../format";
+import { t, type Key } from "../i18n";
 
-const RANGES: { range: DateRange; label: string }[] = [
-  { range: "all", label: "全部" },
-  { range: "today", label: "今天" },
-  { range: "week", label: "最近 7 天" },
-  { range: "month", label: "本月" },
-];
+const RANGES: DateRange[] = ["all", "today", "week", "month"];
 
 export function RangeFilter({ value, onChange }: { value: DateRange; onChange: (r: DateRange) => void }) {
   return (
     <div className="segmented">
       {RANGES.map((r) => (
-        <button key={r.range} className={value === r.range ? "on" : ""} onClick={() => onChange(r.range)}>
-          {r.label}
+        <button key={r} className={value === r ? "on" : ""} onClick={() => onChange(r)}>
+          {t(`range.${r}` as Key)}
         </button>
       ))}
     </div>

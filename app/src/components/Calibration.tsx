@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { GameFrame, RegionPct } from "../api";
 import { api } from "../api";
 import { IconCrop } from "./Icons";
+import { t } from "../i18n";
 
 export function Calibration({
   region,
@@ -60,7 +61,7 @@ export function Calibration({
     try {
       await api.saveRegion(sel);
       onSaved(sel);
-      notify("已儲存 killfeed 區域", "success");
+      notify(t("calib.saved"), "success");
       setFrame(null);
     } catch (e) {
       notify(String(e), "error");
@@ -71,22 +72,22 @@ export function Calibration({
     <div style={{ padding: "16px 0" }}>
       <div className="field" style={{ padding: 0, border: "none" }}>
         <div className="field-label">
-          <b>Killfeed 區域</b>
+          <b>{t("calib.title")}</b>
           <span>
             {region
-              ? `已校準 · ${(region.w * 100).toFixed(0)}% × ${(region.h * 100).toFixed(0)}%`
-              : "未校準"}
+              ? t("calib.done", { w: (region.w * 100).toFixed(0), h: (region.h * 100).toFixed(0) })
+              : t("calib.none")}
           </span>
         </div>
         <button className="btn" disabled={busy} onClick={grab}>
-          {busy ? <span className="spinner" /> : <IconCrop size={15} />} {frame ? "重新擷取" : "擷取遊戲畫面"}
+          {busy ? <span className="spinner" /> : <IconCrop size={15} />} {frame ? t("calib.recapture") : t("calib.capture")}
         </button>
       </div>
 
       {frame && (
         <>
           <div className="warn" style={{ marginTop: 12 }}>
-            拖曳框住右上角擊殺提示(約 5~6 行)
+            {t("calib.hint")}
           </div>
           <div
             ref={box}
@@ -117,14 +118,14 @@ export function Calibration({
             <canvas ref={canvas} />
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <span style={{ color: "var(--muted)", fontSize: 13 }}>
-                左:放大預覽
+                {t("calib.zoom")}
               </span>
               <div style={{ display: "flex", gap: 8 }}>
                 <button className="btn primary" disabled={!sel || sel.w < 0.02 || sel.h < 0.02} onClick={save}>
-                  儲存區域
+                  {t("calib.save")}
                 </button>
                 <button className="btn ghost" onClick={() => setFrame(null)}>
-                  取消
+                  {t("common.cancel")}
                 </button>
               </div>
             </div>

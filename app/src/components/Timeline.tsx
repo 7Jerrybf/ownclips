@@ -5,6 +5,7 @@
 import { useRef, useState } from "react";
 import type { MatchEvent } from "../api";
 import { clock, kindLabel } from "../format";
+import { t } from "../i18n";
 
 export function Timeline({
   duration,
@@ -118,7 +119,7 @@ export function Timeline({
           onMouseMove={(ev) => {
             ev.stopPropagation();
             const r = ref.current!.getBoundingClientRect();
-            setHover({ x: ev.clientX - r.left, label: `${kindLabel[e.kind]} · ${clock(e.t)}` });
+            setHover({ x: ev.clientX - r.left, label: `${kindLabel(e.kind)} · ${clock(e.t)}` });
           }}
         />
       ))}
@@ -127,7 +128,7 @@ export function Timeline({
         <div
           className="range-grab"
           style={{ left: pct(rin), width: `calc(${pct(rout)} - ${pct(rin)})` }}
-          title="拖曳移動整段"
+          title={t("timeline.dragRange")}
           onPointerDown={(e) => startDrag(e, "move")}
           onClick={swallow}
         />
@@ -136,7 +137,7 @@ export function Timeline({
         <div
           className={`range-handle in ${dragging === "in" ? "active" : ""} ${rin === null ? "idle" : ""}`}
           style={{ left: pct(rin ?? 0) }}
-          title={rin === null ? "拖曳設定起點" : `起點 ${clock(rin)} · 拖曳調整`}
+          title={rin === null ? t("timeline.setIn") : t("timeline.in", { t: clock(rin) })}
           onPointerDown={(e) => startDrag(e, "in")}
           onClick={swallow}
           onMouseMove={swallow}
@@ -146,7 +147,7 @@ export function Timeline({
         <div
           className={`range-handle out ${dragging === "out" ? "active" : ""} ${rout === null ? "idle" : ""}`}
           style={{ left: pct(rout ?? duration) }}
-          title={rout === null ? "拖曳設定終點" : `終點 ${clock(rout)} · 拖曳調整`}
+          title={rout === null ? t("timeline.setOut") : t("timeline.out", { t: clock(rout) })}
           onPointerDown={(e) => startDrag(e, "out")}
           onClick={swallow}
           onMouseMove={swallow}
