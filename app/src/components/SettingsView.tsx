@@ -12,8 +12,10 @@ import { IconFolder } from "./Icons";
 import type { Updates } from "./Update";
 import { type Lang, resolveLang, t, useLang, type Key } from "../i18n";
 
+const ENCODER_PREFIX: Record<VideoCodec, string> = { av1: "av1", h265: "hevc", h264: "h264" };
 const CODECS: { codec: VideoCodec; label: string; hint: Key }[] = [
   { codec: "av1", label: "AV1", hint: "set.av1Hint" },
+  { codec: "h265", label: "H.265", hint: "set.h265Hint" },
   { codec: "h264", label: "H.264", hint: "set.h264Hint" },
 ];
 
@@ -117,9 +119,11 @@ export function SettingsView({
     refreshUsage();
   }, [refreshUsage, dir]);
 
+  // The folder the backend uses (it reads the saved config, so this is
+  // refreshed again after each autosave).
   useEffect(() => {
     api.recordingsDir().then(setDir);
-  }, [cfg?.recordings_dir]);
+  }, []);
 
   // Autosave (debounced) after edits.
   useEffect(() => {
@@ -132,6 +136,7 @@ export function SettingsView({
       api
         .saveConfig(cfg)
         .then(() => {
+          api.recordingsDir().then(setDir);
           onSaved();
           setSaved(true);
           setTimeout(() => setSaved(false), 1500);
@@ -142,8 +147,10 @@ export function SettingsView({
   }, [cfg, notify, onSaved]);
 
   if (!cfg) return <div className="page" />;
+  // Show a newly picked folder at once, before the autosave has stored it.
+  const shownDir = cfg.recordings_dir ? cfg.recordings_dir.replace(/\//g, "\\") : dir;
   const set = <K extends keyof Config>(k: K, v: Config[K]) => setCfg({ ...cfg, [k]: v });
-  const fallback = cfg.video_codec === "av1" && !!encoder && !encoder.startsWith("av1");
+  const fallback = cfg.video_codec !== "h264" && !!encoder && !encoder.startsWith(ENCODER_PREFIX[cfg.video_codec]);
   // Until the encoder is known, show the controls for the chosen format.
   const av1 = cfg.video_codec === "av1" && !fallback;
 
@@ -171,7 +178,7 @@ export function SettingsView({
   }
 
   async function pickDir() {
-    const picked = await open({ directory: true, defaultPath: dir });
+    const picked = await open({ directory: true, defaultPath: shownDir });
     if (typeof picked === "string") set("recordings_dir", picked);
   }
 
@@ -271,7 +278,7 @@ export function SettingsView({
             <div className="field-label">
               <b>{t("set.format")}</b>
               {fallback ? (
-                <span className="warn">{t("set.av1Fallback")}</span>
+                <span className="warn">{t(cfg.video_codec === "h265" ? "set.h265Fallback" : "set.av1Fallback")}</span>
               ) : (
                 <span>{t(CODECS.find((c) => c.codec === cfg.video_codec)!.hint)}</span>
               )}
@@ -344,13 +351,13 @@ export function SettingsView({
               <b>{t("set.location")}</b>
             </div>
             <div className="field-control">
-              <span className="path-box" title={dir}>
-                {dir}
+              <span className="path-box" title={shownDir}>
+                {shownDir}
               </span>
               <button className="btn" onClick={pickDir}>
                 {t("set.choose")}
               </button>
-              <button className="btn ghost icon-btn" title={t("common.openFolder")} onClick={() => api.openPath(dir)}>
+              <button className="btn ghost icon-btn" title={t("common.openFolder")} onClick={() => api.openPath(shownDir)}>
                 <IconFolder size={16} />
               </button>
             </div>

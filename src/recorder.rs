@@ -102,6 +102,9 @@ struct RecMeta {
     video_start: Option<u64>,
     #[serde(default)]
     fps: u32,
+    /// The video is HEVC: the mp4 needs the `hvc1` tag to play in browsers / Apple.
+    #[serde(default)]
+    hevc: bool,
 }
 
 pub struct Recorder {
@@ -112,6 +115,7 @@ pub struct Recorder {
     audio_start: u64,
     video_start: Arc<Mutex<Option<u64>>>,
     fps: u32,
+    hevc: bool,
     detect: Option<Control>,
     sink: SharedSink,
     log: Arc<Mutex<VecDeque<String>>>,
@@ -140,7 +144,7 @@ impl Recorder {
         let audio_start = qpc::now();
         let audio =
             AudioRecorder::start(settings.audio, &settings.audio_options, pid, audio_start, &files.pcm)?;
-        save_meta(&files, RecMeta { audio_start, video_start: None, fps: settings.fps });
+        save_meta(&files, RecMeta { audio_start, video_start: None, fps: settings.fps, hevc: encoder.codec == VideoCodec::H265 });
 
         // Capture at the display's own pace and let the fps filter pick the
         // frame nearest each slot of a steady grid. Throttling the capture
@@ -186,6 +190,7 @@ impl Recorder {
             audio_start,
             video_start,
             fps: settings.fps,
+            hevc: encoder.codec == VideoCodec::H265,
             detect,
             sink,
             log,
@@ -244,7 +249,12 @@ impl Recorder {
         if let Some(audio) = self.audio.take() {
             audio.stop()?;
         }
-        let meta = RecMeta { audio_start: self.audio_start, video_start: *self.video_start.lock().unwrap(), fps: self.fps };
+        let meta = RecMeta {
+            audio_start: self.audio_start,
+            video_start: *self.video_start.lock().unwrap(),
+            fps: self.fps,
+            hevc: self.hevc,
+        };
         save_meta(&self.files, meta);
         Ok(Stopped { files: self.files, meta })
     }
@@ -319,6 +329,9 @@ fn finish_files(files: &Files, meta: RecMeta) -> Result<PathBuf> {
     } else {
         cmd.args(["-c", "copy"]);
     }
+    if meta.hevc {
+        cmd.args(["-tag:v", "hvc1"]);
+    }
     let status = cmd.args(["-movflags", "+faststart"]).arg(&files.mp4).status()?;
     if !status.success() {
         return Err(anyhow!("合成錄影檔失敗,原始檔保留在: {}", files.mkv.display()));
@@ -372,6 +385,10 @@ pub enum VideoCodec {
     Av1,
     /// Plays everywhere.
     H264,
+    /// About 30-40% smaller than H.264; most GPUs since 2016 can encode it.
+    /// Playing it on Windows may need the "HEVC Video Extensions" from the
+    /// Microsoft Store. Falls back to H.264 without an encoder.
+    H265,
 }
 
 /// AV1 quality level (H.264 uses the bitrate setting instead).
@@ -455,7 +472,7 @@ fn bt709_tags() -> Vec<String> {
     strings(&["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"])
 }
 
-const ENCODERS: [Encoder; 7] = [
+const ENCODERS: [Encoder; 10] = [
     Encoder {
         name: "av1_nvenc",
         codec: VideoCodec::Av1,
@@ -492,6 +509,42 @@ const ENCODERS: [Encoder; 7] = [
         args: |s| {
             let mut a = strings(&["-c:v", "av1_qsv", "-preset", "medium"]);
             a.extend(rate_args(s.fps, s.quality.mbps().0));
+            a.extend(bt709_tags());
+            a
+        },
+    },
+    Encoder {
+        name: "hevc_nvenc",
+        codec: VideoCodec::H265,
+        filter: NVENC_TAGS,
+        args: |s| {
+            let mut a = strings(&["-c:v", "hevc_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-delay", "0"]);
+            a.extend(rate_args(s.fps, s.bitrate_mbps));
+            a.extend(strings(&[
+                "-bsf:v",
+                "hevc_metadata=video_full_range_flag=0:colour_primaries=1:transfer_characteristics=1:matrix_coefficients=6",
+            ]));
+            a
+        },
+    },
+    Encoder {
+        name: "hevc_amf",
+        codec: VideoCodec::H265,
+        filter: SW_CONVERT,
+        args: |s| {
+            let mut a = strings(&["-c:v", "hevc_amf", "-quality", "balanced", "-rc", "vbr_peak"]);
+            a.extend(rate_args(s.fps, s.bitrate_mbps));
+            a.extend(bt709_tags());
+            a
+        },
+    },
+    Encoder {
+        name: "hevc_qsv",
+        codec: VideoCodec::H265,
+        filter: SW_CONVERT,
+        args: |s| {
+            let mut a = strings(&["-c:v", "hevc_qsv", "-preset", "medium"]);
+            a.extend(rate_args(s.fps, s.bitrate_mbps));
             a.extend(bt709_tags());
             a
         },
@@ -549,9 +602,9 @@ const ENCODERS: [Encoder; 7] = [
 
 /// The first encoder of `codec` that actually works on this PC (an encoder
 /// can be compiled into ffmpeg without the matching GPU being present).
-/// Without a working AV1 encoder, recordings fall back to H.264.
+/// Without a working AV1 / H.265 encoder, recordings fall back to H.264.
 fn pick_encoder(codec: VideoCodec) -> Result<&'static Encoder> {
-    static PICKED: [OnceLock<Option<usize>>; 2] = [OnceLock::new(), OnceLock::new()];
+    static PICKED: [OnceLock<Option<usize>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
     let idx = PICKED[codec as usize].get_or_init(|| {
         ENCODERS.iter().position(|e| {
             e.codec == codec

@@ -204,6 +204,8 @@ export const lang_CH_TW = {
   "set.av1Fallback": "顯示卡不支援 AV1,改用 H.264",
   "set.av1Hint": "檔案約 H.264 一半(建議)",
   "set.h264Hint": "相容性最好",
+  "set.h265Fallback": "顯示卡不支援 H.265,改用 H.264",
+  "set.h265Hint": "檔案比 H.264 小約三分之一;Windows 播放可能需安裝「HEVC 視訊延伸」",
   "set.encoderNvenc": "NVIDIA 硬體編碼",
   "set.encoder": "編碼器",
   "set.encoderDetecting": "偵測中(需要 ffmpeg)",

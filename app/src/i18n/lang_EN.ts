@@ -204,6 +204,8 @@ export const lang_EN: Record<Key, string> = {
   "set.av1Fallback": "This graphics card can't encode AV1; using H.264",
   "set.av1Hint": "About half the size of H.264 (recommended)",
   "set.h264Hint": "Best compatibility",
+  "set.h265Fallback": "This graphics card can't encode H.265; using H.264",
+  "set.h265Hint": "About a third smaller than H.264; playing it on Windows may need the “HEVC Video Extensions”",
   "set.encoderNvenc": "NVIDIA hardware encoding",
   "set.encoder": "Encoder",
   "set.encoderDetecting": "Detecting (needs ffmpeg)",

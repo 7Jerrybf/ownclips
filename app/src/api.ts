@@ -4,7 +4,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 export type EventKind = "kill" | "death" | "assist";
 export type Game = "valorant" | "league" | "other";
 export type AudioMode = "game" | "system" | "game_and_mic" | "system_and_mic";
-export type VideoCodec = "av1" | "h264";
+export type VideoCodec = "av1" | "h264" | "h265";
 export type VideoQuality = "high" | "standard" | "small";
 
 export interface MatchEvent {
