@@ -1,31 +1,56 @@
-import { useState } from "react";
-import type { MatchSummary } from "../api";
+import { useEffect, useState } from "react";
+import type { Game, MatchSummary, StorageUsage } from "../api";
 import { api } from "../api";
-import { clock, count, type DateRange, gameLabel, hasKda, inRange, size, timeOf } from "../format";
+import { clock, count, dayKey, type DateRange, gameLabel, hasKda, inRange, size, timeOf } from "../format";
+import { LatestMatch } from "./LatestMatch";
 import { DayGroups, RangeFilter } from "./DayGroups";
-import { IconAssist, IconDeath, IconFolder, IconKeep, IconKill, IconMatches, IconRefresh, IconTrash } from "./Icons";
+import { IconFolder, IconKeep, IconMatches, IconRefresh, IconTrash } from "./Icons";
 import { Check, SelectBar, useSelection } from "./Selection";
 import { VideoThumb } from "./VideoThumb";
 import { t } from "../i18n";
 
+const GAMES: Game[] = ["valorant", "league", "other"];
+
 export function MatchesView({
   matches,
+  pre,
+  post,
+  storageLimit,
   onOpen,
+  onExported,
   onChanged,
   notify,
 }: {
   matches: MatchSummary[];
+  /** Seconds a highlight keeps before and after a kill. */
+  pre: number;
+  post: number;
+  /** The folder's size limit in GB, if one is set. */
+  storageLimit: number | null;
   onOpen: (m: MatchSummary) => void;
+  onExported: (path: string) => void;
   onChanged: () => void;
   notify: (message: string, kind?: "error" | "success") => void;
 }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [range, setRange] = useState<DateRange>("all");
+  const [game, setGame] = useState<Game | "all">("all");
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
   const sel = useSelection();
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const shown = matches.filter((m) => inRange(m.info.started_at, range));
+  const shown = matches.filter((m) => inRange(m.info.started_at, range) && (game === "all" || m.info.game === game));
+  // The newest finished match gets the big panel; the rest are cards.
+  const latest = shown
+    .filter((m) => !m.recording)
+    .reduce<MatchSummary | null>((a, m) => (!a || m.info.started_at > a.info.started_at ? m : a), null);
+  /** Every match on screen from the same day, the big one included. */
+  const wholeDay = (day: MatchSummary[]) => shown.filter((m) => dayKey(m.info.started_at) === dayKey(day[0].info.started_at));
+
+  useEffect(() => {
+    api.storageUsage(storageLimit).then(setUsage).catch(() => {});
+  }, [matches, storageLimit]);
   const totalKills = matches.filter((m) => hasKda(m.info.game)).reduce((n, m) => n + count(m.info.events, "kill"), 0);
   const anyKda = matches.some((m) => hasKda(m.info.game));
   // Only what's on screen counts: switching the date filter drops the rest.
@@ -88,6 +113,45 @@ export function MatchesView({
     }
   }
 
+  /** Keep, show in Explorer and delete, on a card or the big panel. */
+  function actions(m: MatchSummary) {
+    if (confirm === m.video && !selecting) {
+      return (
+        <>
+          <button className="btn sm danger" onClick={() => remove(m)}>
+            {t("common.delete")}
+          </button>
+          <button className="btn sm ghost" onClick={() => setConfirm(null)}>
+            {t("common.cancel")}
+          </button>
+        </>
+      );
+    }
+    return (
+      <>
+        <button
+          className={`btn sm ghost ${m.info.keep ? "keep-on" : ""}`}
+          title={m.info.keep ? t("matches.unkeep") : t("matches.keep")}
+          disabled={m.recording}
+          onClick={() => toggleKeep(m)}
+        >
+          <IconKeep size={15} filled={m.info.keep} />
+        </button>
+        <button className="btn sm ghost" title={t("common.reveal")} onClick={() => api.reveal(m.video)}>
+          <IconFolder size={15} />
+        </button>
+        <button
+          className="btn sm ghost"
+          title={selecting ? t("matches.deleteSelected") : t("common.delete")}
+          disabled={m.recording}
+          onClick={() => askDelete(m)}
+        >
+          <IconTrash size={15} />
+        </button>
+      </>
+    );
+  }
+
   return (
     <div className={`page ${selecting ? "selecting" : ""}`}>
       <div className="page-head">
@@ -99,6 +163,19 @@ export function MatchesView({
           </div>
         </div>
         <div className="page-actions">
+          {usage && (
+            <div className="storage num">
+              <div>
+                <span>{t("set.storage")}</span>
+                <span>{storageLimit === null ? size(usage.used) : `${size(usage.used)} / ${storageLimit} GB`}</span>
+              </div>
+              {storageLimit !== null && (
+                <div className="storage-bar">
+                  <i style={{ width: `${Math.min(100, (usage.used / (storageLimit * 1024 ** 3)) * 100)}%` }} />
+                </div>
+              )}
+            </div>
+          )}
           <button className="btn ghost icon-btn" title={t("matches.refresh")} onClick={onChanged}>
             <IconRefresh size={16} />
           </button>
@@ -110,6 +187,13 @@ export function MatchesView({
 
       {matches.length > 0 && (
         <div className="filter-row">
+          <div className="segmented">
+            {(["all", ...GAMES] as const).map((g) => (
+              <button key={g} className={game === g ? "on" : ""} onClick={() => setGame(g)}>
+                {g === "all" ? t("home.allGames") : gameLabel(g)}
+              </button>
+            ))}
+          </div>
           <RangeFilter value={range} onChange={setRange} />
         </div>
       )}
@@ -121,12 +205,32 @@ export function MatchesView({
           {matches.length === 0 && <div>{t("matches.emptyHint")}</div>}
         </div>
       ) : (
+        <>
+        {latest && (
+          <LatestMatch
+            key={latest.video}
+            match={latest}
+            pre={pre}
+            post={post}
+            picked={sel.picked.has(latest.video)}
+            selecting={selecting}
+            onPick={(on) => pick([latest.video], on)}
+            onOpen={() => onOpen(latest)}
+            onExported={onExported}
+            actions={actions(latest)}
+            notify={notify}
+          />
+        )}
         <DayGroups
-          items={shown}
+          items={shown.filter((m) => m !== latest)}
           startedAt={(m) => m.info.started_at}
-          summary={daySummary}
+          summary={(day) => daySummary(wholeDay(day))}
           headStart={(day) => (
-            <Check state={sel.state(selectable(day))} onClick={() => pick(selectable(day))} title={t("common.selectDay")} />
+            <Check
+              state={sel.state(selectable(wholeDay(day)))}
+              onClick={() => pick(selectable(wholeDay(day)))}
+              title={t("common.selectDay")}
+            />
           )}
         >
           {(m) => {
@@ -180,19 +284,9 @@ export function MatchesView({
                 <div className="card-body">
                   <div className="card-row">
                     {kda && (
-                      <>
-                        <span className="chip kill num" title={t("kind.kill")}>
-                          <IconKill size={12} /> {kills}
-                        </span>
-                        <span className="chip death num" title={t("kind.death")}>
-                          <IconDeath size={12} /> {deaths}
-                        </span>
-                        {assists > 0 && (
-                          <span className="chip assist num" title={t("kind.assist")}>
-                            <IconAssist size={12} /> {assists}
-                          </span>
-                        )}
-                      </>
+                      <span className="kda num" title={`${t("kind.kill")} / ${t("kind.death")} / ${t("kind.assist")}`}>
+                        <b className="kill">{kills}</b> / <b className="death">{deaths}</b> / <b className="assist">{assists}</b>
+                      </span>
                     )}
                     <span className="card-meta" style={{ marginLeft: "auto" }}>
                       {timeOf(m.info.started_at)}
@@ -213,46 +307,14 @@ export function MatchesView({
                   )}
                   <div className="card-row" onClick={(e) => e.stopPropagation()}>
                     <span className="card-meta">{size(m.size)}</span>
-                    <div className="card-actions" style={{ marginLeft: "auto" }}>
-                      {confirm === m.video && !selecting ? (
-                        <>
-                          <button className="btn sm danger" onClick={() => remove(m)}>
-                            {t("common.delete")}
-                          </button>
-                          <button className="btn sm ghost" onClick={() => setConfirm(null)}>
-                            {t("common.cancel")}
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            className={`btn sm ghost ${m.info.keep ? "keep-on" : ""}`}
-                            title={m.info.keep ? t("matches.unkeep") : t("matches.keep")}
-                            disabled={m.recording}
-                            onClick={() => toggleKeep(m)}
-                          >
-                            <IconKeep size={15} filled={m.info.keep} />
-                          </button>
-                          <button className="btn sm ghost" title={t("common.reveal")} onClick={() => api.reveal(m.video)}>
-                            <IconFolder size={15} />
-                          </button>
-                          <button
-                            className="btn sm ghost"
-                            title={selecting ? t("matches.deleteSelected") : t("common.delete")}
-                            disabled={m.recording}
-                            onClick={() => askDelete(m)}
-                          >
-                            <IconTrash size={15} />
-                          </button>
-                        </>
-                      )}
-                    </div>
+                    <div className="card-actions" style={{ marginLeft: "auto" }}>{actions(m)}</div>
                   </div>
                 </div>
               </div>
             );
           }}
         </DayGroups>
+        </>
       )}
 
       <SelectBar
@@ -285,7 +347,7 @@ function daySummary(day: MatchSummary[]) {
 }
 
 /** A representative frame: the middle kill, or a third of the way in. */
-function thumbTime(m: MatchSummary): number {
+export function thumbTime(m: MatchSummary): number {
   const kills = m.info.events.filter((e) => e.kind === "kill").sort((a, b) => a.t - b.t);
   if (kills.length > 0) return kills[Math.floor(kills.length / 2)].t;
   const dur = m.info.duration ?? 0;

@@ -12,7 +12,6 @@ import {
   IconAssist,
   IconBack,
   IconDeath,
-  IconFolder,
   IconKeep,
   IconKill,
   IconMarkIn,
@@ -21,6 +20,7 @@ import {
   IconScissors,
   IconX,
 } from "./Icons";
+import { Lanes } from "./Lanes";
 import { Player } from "./Player";
 import { ShareButton } from "./ShareButton";
 import { Timeline } from "./Timeline";
@@ -81,6 +81,7 @@ export function MatchDetail({
   const [duration, setDuration] = useState(match.info.duration ?? 0);
   const [range, setRange] = useState<[number | null, number | null]>([null, null]);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<"ranges" | "events">("ranges");
   /** Range being played; playback pauses at its end. */
   const playingRange = useRef<[number, number] | null>(initialRange ?? null);
 
@@ -173,21 +174,20 @@ export function MatchDetail({
 
   return (
     <div className="page">
-      <button className="btn ghost back" onClick={onBack}>
-        <IconBack size={16} /> {t("common.back")}
-      </button>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">
-            {match.info.map}{" "}
-            <span className="chip" style={{ verticalAlign: 4 }}>
-              {match.info.mode}
-            </span>
-          </h1>
-          <div className="page-sub">
-            {gameLabel(match.info.game)} · {shortDate(match.info.started_at)} · {clock(duration)}
-          </div>
-        </div>
+      <div className="page-head match-head">
+        <button className="btn ghost" onClick={onBack}>
+          <IconBack size={16} /> {t("common.back")}
+        </button>
+        <h1 className="page-title">{match.info.map}</h1>
+        <span className="page-sub num">
+          {gameLabel(match.info.game)} · {match.info.mode} · {shortDate(match.info.started_at)} · {clock(duration)}
+        </span>
+        {kda && (
+          <span className="kda num" title={`${t("kind.kill")} / ${t("kind.death")} / ${t("kind.assist")}`}>
+            <b className="kill">{count(events, "kill")}</b> / <b className="death">{count(events, "death")}</b> /{" "}
+            <b className="assist">{count(events, "assist")}</b>
+          </span>
+        )}
         <div className="page-actions">
           <button
             className={`btn ${match.info.keep ? "keep-on" : ""}`}
@@ -256,7 +256,7 @@ export function MatchDetail({
             }
             onEvent={jump}
             editTools={
-              <>
+              <span className="clip-tools">
                 <button
                   className={`player-btn ${rin !== null ? "on" : ""}`}
                   onClick={() => setRange([current, null])}
@@ -285,33 +285,62 @@ export function MatchDetail({
                   </button>
                 )}
                 <span className="player-sep" />
-              </>
+              </span>
             }
           />
 
-          <div className="player-hint">
-            {kda ? (
-            <div className="legend">
-              <span>
-                <i style={{ background: "var(--kill)" }} />
-                {t("kind.kill")}
-              </span>
-              <span>
-                <i style={{ background: "var(--death)" }} />
-                {t("kind.death")}
-              </span>
-              <span>
-                <i style={{ background: "var(--assist)" }} />
-                {t("kind.assist")}
-              </span>
-              <span>
-                <i style={{ background: "rgba(255, 201, 64, 0.35)" }} />
-                {t("md.legendHighlight")}
-              </span>
-            </div>
-            ) : (
-              <div />
+          <div className="lanes">
+            {kda && (
+              <Lanes
+                duration={duration}
+                current={current}
+                events={events}
+                bands={ranges.map((h, i) => ({ start: h.start, end: h.end, active: i === activeHighlight }))}
+                lead={LEAD_IN}
+                onSeek={(t) => {
+                  playingRange.current = null;
+                  seek(t);
+                }}
+                onBand={(i) => playHighlight(ranges[i])}
+              />
             )}
+            <div className="clip-bar">
+              <span className="num card-meta">
+                {clock(current)} / {clock(duration)}
+              </span>
+              {rin !== null && (
+                <button className="btn sm ghost" onClick={() => setRange([null, null])} title={t("md.clearRange")}>
+                  <IconX size={14} /> {clock(rin)} – {rout === null ? "…" : clock(rout)}
+                </button>
+              )}
+              <div className="clip-buttons">
+                <button
+                  className="btn sm"
+                  onClick={() => setRange([current, null])}
+                  title={rin !== null ? t("md.inSet", { t: clock(rin) }) : t("md.inNew")}
+                >
+                  <IconMarkIn size={15} /> {t("md.markIn")} <span className="kbd">I</span>
+                </button>
+                <button
+                  className="btn sm"
+                  onClick={() => setRange(([s]) => [s ?? 0, current])}
+                  title={rout !== null ? t("md.outSet", { t: clock(rout) }) : t("md.outNew")}
+                >
+                  <IconMarkOut size={15} /> {t("md.markOut")} <span className="kbd">O</span>
+                </button>
+                <button
+                  className="btn sm primary"
+                  disabled={busy || rin === null || rout === null || rout <= rin}
+                  onClick={() => rin !== null && rout !== null && exportRange(rin, rout)}
+                  title={t("md.exportHint")}
+                >
+                  <IconScissors size={15} /> {t("md.exportClip")}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="player-hint">
             <span>
               <span className="kbd">Space</span>{t("md.keyPlay")} <span className="kbd">←</span>
               <span className="kbd">→</span>{t("md.keySeek")} {kda && (<><span className="kbd">,</span>
@@ -320,20 +349,21 @@ export function MatchDetail({
               <span className="kbd">O</span>{t("md.keyRange")}
             </span>
           </div>
+        </div>
 
-          {kda && (
-          <div className="page-head" style={{ marginTop: 28, marginBottom: 14 }}>
-            <h2 className="page-title" style={{ fontSize: 18 }}>
+        {kda && (
+        <div className="side-panel">
+          <div className="side-tabs">
+            <button className={tab === "ranges" ? "on" : ""} onClick={() => setTab("ranges")}>
               {t("md.ranges", { n: ranges.length })}
-            </h2>
+            </button>
+            <button className={tab === "events" ? "on" : ""} onClick={() => setTab("events")}>
+              {t("md.events", { n: events.length })}
+            </button>
           </div>
-          )}
-          {!kda ? null : ranges.length === 0 ? (
-            <div className="empty" style={{ padding: 28 }}>
-              {t("md.noKills")}
-            </div>
-          ) : (
-            <div className="highlight-list">
+          {tab === "ranges" ? (
+            <div className="event-list highlight-list">
+              {ranges.length === 0 && <div className="side-empty">{t("md.noKills")}</div>}
               {ranges.map((h, i) => (
                 <HighlightRow
                   key={i}
@@ -345,49 +375,25 @@ export function MatchDetail({
                 />
               ))}
             </div>
+          ) : (
+            <div className="event-list">
+              {events.length === 0 && <div className="side-empty">{t("md.noEvents")}</div>}
+              {events.map((e, i) => (
+                <button
+                  key={i}
+                  className={`event-item ${i === currentEvent ? "current" : ""}`}
+                  onClick={() => {
+                    playingRange.current = null;
+                    seek(Math.max(0, e.t - LEAD_IN));
+                  }}
+                >
+                  <EventIcon kind={e.kind} />
+                  {kindLabel(e.kind)}
+                  <span className="t num">{clock(e.t)}</span>
+                </button>
+              ))}
+            </div>
           )}
-        </div>
-
-        {kda && (
-        <div className="side-panel">
-          <div className="stat-row">
-            <div className="stat">
-              <b className="num" style={{ color: "var(--kill)" }}>
-                {count(events, "kill")}
-              </b>
-              <span>{t("kind.kill")}</span>
-            </div>
-            <div className="stat">
-              <b className="num" style={{ color: "var(--death)" }}>
-                {count(events, "death")}
-              </b>
-              <span>{t("kind.death")}</span>
-            </div>
-            <div className="stat">
-              <b className="num" style={{ color: "var(--assist)" }}>
-                {count(events, "assist")}
-              </b>
-              <span>{t("kind.assist")}</span>
-            </div>
-          </div>
-          <h3>{t("md.events", { n: events.length })}</h3>
-          <div className="event-list">
-            {events.length === 0 && <div style={{ padding: 16, color: "var(--muted)" }}>{t("md.noEvents")}</div>}
-            {events.map((e, i) => (
-              <button
-                key={i}
-                className={`event-item ${i === currentEvent ? "current" : ""}`}
-                onClick={() => {
-                  playingRange.current = null;
-                  seek(Math.max(0, e.t - LEAD_IN));
-                }}
-              >
-                <EventIcon kind={e.kind} />
-                {kindLabel(e.kind)}
-                <span className="t num">{clock(e.t)}</span>
-              </button>
-            ))}
-          </div>
         </div>
         )}
       </div>
@@ -413,14 +419,14 @@ function HighlightRow({
       <span className="ev-icon kill">
         <IconPlay size={13} />
       </span>
-      <span className="num">
-        {clock(h.start)} – {clock(h.end)}
-      </span>
-      <span className={`chip ${h.kills >= 2 ? "gold" : "kill"}`}>{killLabel(h.kills)}</span>
-      <span className="card-meta num">{t("md.seconds", { n: Math.round(h.end - h.start) })}</span>
+      <div className="highlight-text">
+        <span className={`chip ${h.kills >= 2 ? "gold" : "kill"}`}>{killLabel(h.kills)}</span>
+        <span className="card-meta num">
+          {clock(h.start)} – {clock(h.end)} · {t("md.seconds", { n: Math.round(h.end - h.start) })}
+        </span>
+      </div>
       <button
         className="btn sm ghost"
-        style={{ marginLeft: "auto" }}
         disabled={busy}
         title={t("md.saveRange")}
         onClick={(e) => {
@@ -428,7 +434,7 @@ function HighlightRow({
           onExport();
         }}
       >
-        <IconFolder size={14} /> {t("md.export")}
+        {t("md.export")}
       </button>
     </div>
   );

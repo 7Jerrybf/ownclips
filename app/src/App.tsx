@@ -7,7 +7,7 @@ import { HighlightsView } from "./components/HighlightsView";
 import { IconClips, IconMatches, IconSettings } from "./components/Icons";
 import { MatchDetail } from "./components/MatchDetail";
 import { MatchesView } from "./components/MatchesView";
-import { SettingsView } from "./components/SettingsView";
+import { type Category, SettingsView } from "./components/SettingsView";
 import { Toasts, type ToastItem } from "./components/Toasts";
 import { UpdateCard, useUpdates } from "./components/Update";
 import { SourcePicker } from "./components/SourcePicker";
@@ -25,6 +25,8 @@ export default function App() {
   const [clips, setClips] = useState<ClipSummary[]>([]);
   const [openClip, setOpenClip] = useState<ClipSummary | null>(null);
   const [clipSecs, setClipSecs] = useState<[number, number]>([8, 3]);
+  const [storageLimit, setStorageLimit] = useState<number | null>(null);
+  const [category, setCategory] = useState<Category>("recording");
   const [status, setStatus] = useState<RecorderStatus | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [calibrated, setCalibrated] = useState(true);
@@ -50,6 +52,7 @@ export default function App() {
       setCalibrated(!!c.killfeed_region);
       setHotkey(c.manual_hotkey);
       setClipSecs([c.clip_pre_seconds, c.clip_post_seconds]);
+      setStorageLimit(c.storage_limit_gb);
       const lang = resolveLang(c.language);
       setLang(lang);
       // Remember the language picked from the system, so the tray menu and
@@ -122,6 +125,7 @@ export default function App() {
           onClick={() => go("matches")}
         >
           <IconMatches size={22} />
+          <span className="nav-label">{t("nav.matches")}</span>
           {matches.length > 0 && <span className="count num">{matches.length}</span>}
         </button>
         <button
@@ -131,6 +135,7 @@ export default function App() {
           onClick={() => go("highlights")}
         >
           <IconClips size={22} />
+          <span className="nav-label">{t("nav.highlights")}</span>
           {clips.length > 0 && <span className="count num">{clips.length}</span>}
         </button>
         <button
@@ -140,6 +145,7 @@ export default function App() {
           onClick={() => go("settings")}
         >
           <IconSettings size={22} />
+          <span className="nav-label">{t("nav.settings")}</span>
         </button>
         <div className="sidebar-spacer" />
         <UpdateCard updates={updates} recording={status?.state === "recording"} />
@@ -147,7 +153,10 @@ export default function App() {
           status={status}
           calibrated={calibrated}
           hotkey={hotkey}
-          onFix={() => go("settings")}
+          onFix={() => {
+            setCategory("games"); // the killfeed calibration lives there
+            go("settings");
+          }}
           onRecord={() => setPicking(true)}
           notify={notify}
         />
@@ -166,7 +175,16 @@ export default function App() {
             notify={notify}
           />
         ) : page === "matches" ? (
-          <MatchesView matches={matches} onOpen={(m) => setOpen({ match: m })} onChanged={refresh} notify={notify} />
+          <MatchesView
+            matches={matches}
+            pre={clipSecs[0]}
+            post={clipSecs[1]}
+            storageLimit={storageLimit}
+            onOpen={(m) => setOpen({ match: m })}
+            onExported={openClipByPath}
+            onChanged={refresh}
+            notify={notify}
+          />
         ) : page === "highlights" && openClip ? (
           <ClipDetail
             key={openClip.path}
@@ -181,7 +199,9 @@ export default function App() {
         ) : page === "highlights" ? (
           <HighlightsView clips={clips} onOpen={setOpenClip} notify={notify} />
         ) : null}
-        {!open && page === "settings" && <SettingsView notify={notify} onSaved={refresh} updates={updates} />}
+        {!open && page === "settings" && (
+          <SettingsView category={category} onCategory={setCategory} notify={notify} onSaved={refresh} updates={updates} />
+        )}
       </main>
       {picking && (
         <SourcePicker
@@ -287,6 +307,7 @@ function StatusCard({
         style={calibrated ? { cursor: "default" } : undefined}
       >
         <span className={`dot ${calibrated ? "ok" : "warn"}`} />
+        {t(calibrated ? "status.standbyShort" : "status.uncalibratedShort")}
       </button>
     </div>
   );
